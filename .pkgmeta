@@ -11,3 +11,4 @@ ignore:
   - CHANGELOG.md
   - CONTRACT.md
   - tests
+  - media
