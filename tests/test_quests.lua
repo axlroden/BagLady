@@ -34,6 +34,7 @@ end
 local function Setup(on)
 	wipe(g.customers); wipe(g.removed); wipe(g.blacklist)
 	ns.Set("service.priceMode", "TIP")
+	ns.Set("requests.autoAddGroup", false)
 	Sources(on or {})
 	for unit in pairs(S.units) do if unit ~= "player" then S.units[unit] = nil end end
 	wipe(S.unitQuests)

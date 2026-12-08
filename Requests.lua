@@ -316,3 +316,226 @@ local CHAT_EVENTS = {
 for event, channel in pairs(CHAT_EVENTS) do
 	ns.On(event, function(text, sender) M.Handle(sender, text, channel) end)
 end
+
+--==========================================================================
+--  ADDING BY HAND  (a name, a unit, the whole group, the unit menus)
+--==========================================================================
+
+local ADD_ERRORS = {
+	self = "that is you.", invalid = "that is not a player name.",
+	blacklisted = "is on the blacklist (Options, Customers).",
+	clicker = "is one of your helpers, not a customer.",
+}
+
+-- Adds a customer by name. With a station it is your word (source manual);
+-- without one the stop you serve is a guess that quest tracking may correct.
+-- Returns entry, created - or nil and the reason.
+function M.Add(name, station, quiet)
+	local C = Customers()
+	if not (C and C.Upsert) then return nil, "unavailable" end
+	if type(name) ~= "string" or not ns.Readable(name) then return nil, "invalid" end
+	name = ns.FullName(ns.Trim(name))
+	if not name or name == "" then return nil, "invalid" end
+	local entry, why
+	if ns.IsMe(name) then why = "self"
+	elseif M.IsClicker(name) then why = "clicker"
+	else
+		local fields, unit = {}, ns.UnitFor(name)
+		station = tonumber(station)
+		local existing = C.Get and C.Get(ns.NameKey(name))
+		if station then fields.station = station
+		elseif not existing then fields.station = ns.MyStation() end
+		if unit then fields.faction, fields.class = ns.Faction(unit), ns.UnitClass(unit) end
+		entry, why = C.Upsert(name, fields, station and "manual" or "whisper")
+	end
+	if type(entry) ~= "table" then
+		if not quiet then
+			local text = ADD_ERRORS[why]
+			ns.Print(text and (why == "self" or why == "invalid") and text or format("%s %s", name, text or "could not be added."))
+		end
+		return nil, why
+	end
+	if not quiet then ns.Print(format("%s %s.", entry.name, why and "added" or "is on the list already")) end
+	return entry, why
+end
+
+-- Adds the player behind a unit token (target, mouseover, raid7 ...).
+function M.AddUnit(unit, station, quiet)
+	local ok, isPlayer = pcall(UnitIsPlayer, unit)
+	if not ok or ns.IsSecret(isPlayer) or not isPlayer then
+		if not quiet then ns.Print("that is not a player.") end
+		return nil, "invalid"
+	end
+	local name = ns.UnitFullName(unit)
+	if not name then return nil, "invalid" end
+	return M.Add(name, station, quiet)
+end
+
+-- Group members who are not customers, helpers or you: { name, unit, class }.
+function M.GroupCandidates()
+	local C, list = Customers(), {}
+	for key, unit in pairs(ns.Roster()) do
+		local name = ns.UnitFullName(unit)
+		if name and not ns.IsMe(name) and not M.IsClicker(name) and not (C and C.Get and C.Get(key)) then
+			list[#list + 1] = { name = name, unit = unit, class = ns.UnitClass(unit) }
+		end
+	end
+	table.sort(list, function(a, b) return a.name < b.name end)
+	return list
+end
+
+-- Adds every group member who is not on the list yet; returns how many.
+function M.AddGroup()
+	local n = 0
+	for _, who in ipairs(M.GroupCandidates()) do
+		if M.Add(who.name, nil, true) then n = n + 1 end
+	end
+	ns.Print(n == 0 and "nobody in the group to add." or format("%d customer%s added from the group.", n, n == 1 and "" or "s"))
+	return n
+end
+
+-- "Bag Lady: add as customer" in the right-click menus of players (unit
+-- frames, raid frames, chat names). Menu.ModifyMenu is the supported hook.
+local UNIT_MENUS = {
+	"MENU_UNIT_PLAYER", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER", "MENU_UNIT_RAID",
+	"MENU_UNIT_FRIEND", "MENU_UNIT_ENEMY_PLAYER", "MENU_UNIT_TARGET", "MENU_UNIT_FOCUS",
+}
+local function ExtendUnitMenu(_, root, context)
+	if not ns.Get("requests.unitMenu") or type(context) ~= "table" then return end
+	local unit, name = context.unit, context.name
+	if unit then
+		local ok, isPlayer = pcall(UnitIsPlayer, unit)
+		if not ok or ns.IsSecret(isPlayer) or not isPlayer then return end
+		name = ns.UnitFullName(unit) or name
+	end
+	if type(name) ~= "string" or not ns.Readable(name) or name == "" or ns.IsMe(name) then return end
+	root:CreateDivider()
+	root:CreateButton("Bag Lady: add as customer", function() M.Add(name) end)
+end
+local hooked
+function M.HookUnitMenus()
+	if hooked or not (Menu and Menu.ModifyMenu) then return end
+	hooked = true
+	for _, tag in ipairs(UNIT_MENUS) do pcall(Menu.ModifyMenu, tag, ExtendUnitMenu) end
+end
+M.ExtendUnitMenu = ExtendUnitMenu
+ns.On("PLAYER_LOGIN", M.HookUnitMenus)
+
+--==========================================================================
+--  THE GROUP AS CUSTOMERS
+--  Everyone in the party or raid who does not run Bag Lady is a customer.
+--  Bag Lady users (your warlocks and helpers) say "hi" on a prefix of their
+--  own, apart from sync: it needs no trust and no settings.
+--==========================================================================
+
+local HI_PREFIX = "BagLadyHi"
+local HI_WAIT = 6           -- seconds a new member gets to say hi before being listed
+local hasAddon = {}         -- name key -> true: runs Bag Lady (this session)
+local joined = {}           -- name key -> time first seen in the current group
+local autoAdded = {}        -- name key -> true: listed (or skipped) once for this stay
+local lastHi, sweepQueued = 0, false
+
+function M.HasAddon(name)
+	if not ns.Readable(name) or type(name) ~= "string" then return false end
+	local key = ns.NameKey(ns.FullName(name) or name)
+	if hasAddon[key] then return true end
+	-- A sender may arrive as the first name alone.
+	for k in pairs(hasAddon) do
+		if k:sub(1, #key + 1) == key .. " " or key:sub(1, #k + 1) == k .. " " then return true end
+	end
+	return false
+end
+
+local function SayHi()
+	if not IsInGroup() then return end
+	local now = GetTime()
+	if now - lastHi < 3 then return end
+	lastHi = now
+	local channel = IsInRaid() and "RAID" or "PARTY"
+	local CTL = _G.ChatThrottleLib
+	if CTL and CTL.SendAddonMessage then
+		pcall(CTL.SendAddonMessage, CTL, "BULK", HI_PREFIX, "hi", channel)
+	elseif C_ChatInfo and C_ChatInfo.SendAddonMessage then
+		pcall(C_ChatInfo.SendAddonMessage, HI_PREFIX, "hi", channel)
+	end
+end
+
+local function Sweep()
+	sweepQueued = false
+	if not ns.Get("requests.autoAddGroup") then return end
+	local C, now, again = Customers(), GetTime(), false
+	if not (C and C.Get) then return end
+	for key, unit in pairs(ns.Roster()) do
+		local since = joined[key]
+		if since and not autoAdded[key] and unit ~= "player" then
+			if now - since < HI_WAIT then
+				again = true
+			else
+				autoAdded[key] = true
+				local name = ns.UnitFullName(unit)
+				if name and not M.HasAddon(name) and not C.Get(key) then
+					local entry, created = M.Add(name, nil, true)
+					if type(entry) == "table" and created then
+						autoAdded[key] = "added"
+						ns.Print(format("%s added from the group.", entry.name))
+					end
+				end
+			end
+		end
+	end
+	if again and not sweepQueued then
+		sweepQueued = true
+		C_Timer.After(2, Sweep)
+	end
+end
+
+local function GroupChanged()
+	local roster, now, fresh = ns.Roster(), GetTime(), false
+	for key in pairs(joined) do
+		if not roster[key] then joined[key], autoAdded[key] = nil, nil end
+	end
+	for key, unit in pairs(roster) do
+		if unit ~= "player" and not joined[key] then joined[key], fresh = now, true end
+	end
+	if fresh then SayHi() end
+	if fresh and not sweepQueued then
+		sweepQueued = true
+		C_Timer.After(HI_WAIT + 0.5, Sweep)
+	end
+end
+ns.Listen("ROSTER_CHANGED", GroupChanged)
+
+-- Lists the group now (the setting was just switched on, or on request).
+function M.SweepGroup()
+	for key in pairs(autoAdded) do if autoAdded[key] ~= "added" then autoAdded[key] = nil end end
+	Sweep()
+end
+
+ns.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
+	if not ns.Readable(prefix, sender) or prefix ~= HI_PREFIX or type(sender) ~= "string" then return end
+	local name = ns.FullName(sender) or sender
+	if ns.IsMe(name) then return end
+	local key = ns.NameKey(name)
+	if hasAddon[key] then return end
+	hasAddon[key] = true
+	-- Listed before the hi arrived: take them off again, unless money moved.
+	local C = Customers()
+	local unit = ns.UnitFor(name)
+	local rosterKey = unit and ns.NameKey(ns.UnitFullName(unit) or name) or key
+	hasAddon[rosterKey] = true
+	local entry = C and C.Get and C.Get(rosterKey)
+	if entry and autoAdded[rosterKey] == "added" and (entry.paid or 0) == 0 and (entry.summons or 0) == 0 then
+		C.Remove(rosterKey, "manual")
+	end
+end)
+ns.On("PLAYER_LOGIN", function()
+	if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, HI_PREFIX) end
+end)
+
+-- Switching the setting on lists the group that is already there.
+local wasAuto
+function M:Apply()
+	local auto = ns.Get("requests.autoAddGroup") and true or false
+	if auto and wasAuto == false then M.SweepGroup() end
+	wasAuto = auto
+end

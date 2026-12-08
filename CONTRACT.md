@@ -658,6 +658,19 @@ whispered. Auto-invites react to a request in any listened channel; automatic wh
 a whisper from that person first (any text). The hourly cap is what ends an exchange with
 somebody else's auto-responder.
 
+Adding by hand and from the group (0.2.0):
+
+- `Add(name, station?, quiet?) -> entry, created | nil, reason` - with a station the source is
+  `manual`; without one the station is `ns.MyStation()` with source `whisper` (a guess).
+  Reasons: `self`, `invalid`, `clicker`, `blacklisted`, `unavailable`.
+- `AddUnit(unit, station?, quiet?)`, `AddGroup() -> n`, `GroupCandidates() -> { {name, unit, class} }`.
+- `HasAddon(name) -> bool` - said "hi" on addon prefix `BagLadyHi` this session (independent of sync).
+- `SweepGroup()` - lists group members now; runs by itself `HI_WAIT` (6 s) after someone joins
+  when `requests.autoAddGroup` is on. A member is listed at most once per stay in the group.
+- `HookUnitMenus()` / `ExtendUnitMenu(owner, root, context)` - `Menu.ModifyMenu` entry, gated by
+  `requests.unitMenu`.
+- Settings: `requests.autoAddGroup` (true), `requests.unitMenu` (true).
+
 ### 7.5 Payments (`ns.modules.Payments`) - Payments.lua
 
 | Function | Behaviour |

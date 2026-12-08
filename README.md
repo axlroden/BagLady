@@ -46,6 +46,20 @@ and keeps all of that in step between your warlock accounts.
 5. Stand at your stop with soul shards and two helpers for the portal, open `/bl`, and click
    *Advertise* when it lights up.
 
+## Adding customers
+
+- **Automatically from your group**: everyone in your party or raid who does not run Bag Lady is
+  listed a few seconds after joining, at the stop you serve. Your other warlocks and helpers run
+  the addon, so they are skipped; helpers without it go in *Options, Service, Portal clickers*.
+  If someone turns out to run the addon after being listed, they are taken off again.
+- **By request**: a whisper (or group chat line) with one of your keywords.
+- **By hand**: the *Add* button in the customer window (name, target, whole group, one member),
+  the right-click menu of any player ("Bag Lady: add as customer"), `/bl add <name> [1-4]`,
+  `/bl add` for your target, or `/bl addgroup`.
+
+A customer added without a stop number is placed at the stop you serve as a guess; quest tracking
+or a click on the squares corrects it.
+
 ## A typical service run
 
 The four stops, in the order a customer needs them:
@@ -235,6 +249,12 @@ Sync
 - [ ] A character that is not listed (and has no pass phrase) changes nothing and gets no
       answer.
 - [ ] With a pass phrase on both and no list: they find each other in a group.
+
+- Adding from the group: a second account with Bag Lady joins and is NOT listed; a player without
+  it is listed after about six seconds. Check the sender name format of the `BagLadyHi` addon
+  message if your own warlocks show up as customers.
+- The "Bag Lady: add as customer" entry appears in the right-click menu of raid frames, party
+  frames, the target frame and chat names (`Menu.ModifyMenu` on Forever).
 
 ## Development
 

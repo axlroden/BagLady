@@ -237,6 +237,7 @@ T.test("channel ids", function()
 end)
 
 T.test("Send: group and whisper go out, public lines wait for a click", function()
+	WoW.Advance(5)   -- lets the throttle queue drain (the group "hi" of earlier tests)
 	wipe(WoW.sent)
 	T.eq(ns.Send("hi", "GROUP"), nil)
 	S.inGroup = true
@@ -374,7 +375,7 @@ T.test("slash commands reach the modules", function()
 	T.eq(calls, {
 		{ "MainWindow.Toggle" }, { "Options.Toggle", "Sync" }, { "Ads.SendDue" }, { "Sync.SyncNow" },
 		{ "Customers.Upsert", "Bob Builder", { station = 3 }, "manual" },
-		{ "Customers.Upsert", "Solo", {}, "manual" },
+		{ "Customers.Upsert", "Solo", { station = ns.MyStation() }, "whisper" },
 		{ "Customers.Remove", "bob builder" }, { "Requests.InviteAll" },
 	})
 end)

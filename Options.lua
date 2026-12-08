@@ -314,6 +314,14 @@ local function BuildRequests()
 	for _, ch in ipairs(LISTEN) do listen[#listen + 1] = { ch[2], "requests.listen." .. ch[1] } end
 	Toggles(c, listen, 3)
 
+	c = p:Section("Adding without a request")
+	Toggles(c, {
+		{ "List group members automatically", "requests.autoAddGroup" },
+		{ "\"Add as customer\" in right-click menus", "requests.unitMenu" },
+	}, 2)
+	Note(c, "Everyone who joins your party or raid is listed a few seconds later, at the stop you serve. Players running Bag Lady (your warlocks and helpers) are left out, and so are the portal clickers from the Service tab.", 2)
+	Note(c, "By hand: the Add button in the customer window, /bl add <name>, /bl add (your target) or /bl addgroup.")
+
 	c = p:Section("Answering")
 	Toggles(c, {
 		{ "Invite on request", "requests.autoInvite" },

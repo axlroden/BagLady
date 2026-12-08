@@ -74,6 +74,8 @@ ns.defaults = {
 			listen = { WHISPER = true, SAY = false, YELL = false, PARTY = true, RAID = true, GUILD = false, CHANNEL = false },
 			stepNumbers = true,   -- "bag 3" / "3" sets the station the customer asks for
 			autoInvite = true,
+			autoAddGroup = true,  -- group members without Bag Lady are listed as customers
+			unitMenu = true,      -- "add as customer" in players' right-click menus
 			autoReply = true,
 			replyCooldown = 60,   -- seconds between auto-replies to the same sender
 			blacklist = "IGNORE", -- IGNORE (stay silent) or REPLY (send messages.blacklisted once)
@@ -826,7 +828,8 @@ local HELP = {
 	"/bl options  - open the settings",
 	"/bl ads  - send the advertising messages that are due",
 	"/bl sync  - sync customers with your other warlocks now",
-	"/bl add <name> [1-4]  - add a customer (at that stop)",
+	"/bl add [name] [1-4]  - add a customer (no name: your target)",
+	"/bl addgroup  - add everyone in your group who is not on the list",
 	"/bl remove <name>  - remove a customer",
 	"/bl invite  - invite everyone who is waiting",
 	"/bl station <1-4|auto>  - set the stop you serve",
@@ -863,11 +866,16 @@ function BL:SlashCmd(input)
 		if Need(found, "Advertising") and (sent or 0) + flushed == 0 then ns.Print("no advertising message is due.") end
 	elseif cmd == "sync" then
 		if Need(Call("Sync", "SyncNow"), "Sync") then ns.Print("syncing with your other warlocks.") end
-	elseif cmd == "add" and rest ~= "" then
-		local name, station = rest:match("^(.-)%s+([1-4])$")
-		name = name or rest
-		local found, entry = Call("Customers", "Upsert", name, { station = tonumber(station) }, "manual")
-		if Need(found, "The customer list") and entry then ns.Print("added " .. entry.name .. ".") end
+	elseif cmd == "add" then
+		local name, station = rest:match("^(.-)%s*([1-4])$")
+		if not name then name, station = rest, nil end
+		if name == "" then
+			Need(Call("Requests", "AddUnit", "target", tonumber(station)), "Adding customers")
+		else
+			Need(Call("Requests", "Add", name, tonumber(station)), "Adding customers")
+		end
+	elseif cmd == "addgroup" then
+		Need(Call("Requests", "AddGroup"), "Adding customers")
 	elseif (cmd == "remove" or cmd == "del") and rest ~= "" then
 		Need(Call("Customers", "Remove", ns.NameKey(rest)), "The customer list")
 	elseif cmd == "invite" then

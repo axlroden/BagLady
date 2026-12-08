@@ -468,6 +468,39 @@ local function InviteAll()
 	Flash(n == nil and "inviting is not available" or format("%d invite%s sent", n, n == 1 and "" or "s"))
 end
 
+-- Adding by hand: a typed name, your target, the group or one member of it.
+local function AddByName()
+	Prompt("Add a customer: name, then the stop (1-4) if you know it", "", function(text)
+		text = ns.Trim(text)
+		if text == "" then return end
+		local name, station = text:match("^(.-)%s*([1-4])$")
+		if not name or name == "" then name, station = text, nil end
+		Call("Requests", "Add", name, tonumber(station))
+	end)
+end
+
+local function OpenAddMenu(owner)
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle("Add a customer")
+		root:CreateButton("By name...", AddByName)
+		local target = ns.UnitFullName("target")
+		local okP, isPlayer = pcall(UnitIsPlayer, "target")
+		if target and okP and not ns.IsSecret(isPlayer) and isPlayer and not ns.IsMe(target) then
+			root:CreateButton("Target: " .. target, function() Call("Requests", "AddUnit", "target") end)
+		end
+		local group = Call("Requests", "GroupCandidates") or {}
+		if #group > 0 then
+			root:CreateDivider()
+			root:CreateButton(format("Whole group (%d)", #group), function() Call("Requests", "AddGroup") end)
+			local members = #group > 8 and root:CreateButton("Group member") or root
+			for _, who in ipairs(group) do
+				members:CreateButton(who.name, function() Call("Requests", "Add", who.name) end)
+			end
+		end
+	end)
+end
+M.OpenAddMenu = OpenAddMenu
+
 --==========================================================================
 --  LAYOUT  (re-anchors frames holding secure buttons: never in combat)
 --==========================================================================
@@ -490,12 +523,12 @@ local function Layout()
 		list:SetPoint("TOPLEFT", UI.PAD, y)
 		list:SetSize(LIST_W, listH)
 		y = y - listH - GAP
-		local bw = floor((LIST_W - GAP * 3) / 4)
-		for i, name in ipairs({ "advertise", "next", "invite", "options" }) do
+		local bw = floor((LIST_W - GAP * 4) / 5)
+		for i, name in ipairs({ "advertise", "next", "add", "invite", "options" }) do
 			local btn = buttons[name]
 			btn:ClearAllPoints()
 			btn:SetPoint("TOPLEFT", UI.PAD + (i - 1) * (bw + GAP), y)
-			btn:SetSize(i == 4 and LIST_W - (bw + GAP) * 3 or bw, BTN_H)
+			btn:SetSize(i == 5 and LIST_W - (bw + GAP) * 4 or bw, BTN_H)
 		end
 		-- Compact mode drops the summary card only: the buttons stay.
 		y = y - BTN_H - GAP
@@ -546,6 +579,8 @@ local function BuildButtons()
 		nextBtn:SetDisabled(true)
 	end
 	buttons.next = nextBtn
+	buttons.add = UI.Button(win, "Add", 10, BTN_H, function(self) OpenAddMenu(self) end, false,
+		"Add a customer by name, your target, or from your group.")
 	buttons.invite = UI.Button(win, "Invite all", 10, BTN_H, InviteAll, false, "Invites every waiting customer who is not in your group.")
 	buttons.options = UI.Button(win, "Options", 10, BTN_H, function() Call("Options", "Toggle") end)
 end

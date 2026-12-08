@@ -1,5 +1,16 @@
 # Bag Lady
 
+## 0.2.0
+
+- Group members are listed automatically: everyone who joins your party or raid becomes a
+  customer a few seconds later, at the stop you serve. Players running Bag Lady (your warlocks
+  and helpers) and the portal clickers from the Service tab are left out. Switch it off under
+  Options, Requests.
+- *Add* button in the customer window: by name, your target, the whole group or one member.
+- "Bag Lady: add as customer" in the right-click menus of players (unit frames, raid frames,
+  chat names).
+- `/bl add` without a name adds your target; `/bl addgroup` adds the group.
+
 ## 0.1.0
 
 First version.
