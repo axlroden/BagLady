@@ -1,0 +1,13 @@
+package-as: BagLady
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - .github
+  - .pkgmeta
+  - README.md
+  - CHANGELOG.md
+  - CONTRACT.md
+  - tests

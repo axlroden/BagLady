@@ -1,0 +1,30 @@
+# Bag Lady
+
+## 0.1.0
+
+First version.
+
+- Customer window (`/bl`): one row per customer with the four stops as squares, status, waiting
+  time, paid / owed and where the step is known from; a tab per stop; header with your stop,
+  soul shards, earnings and your other warlocks. Compact mode drops the header card and keeps
+  the buttons.
+- Click to summon: left-click a row casts Ritual of Summoning on that customer, right-click
+  targets, middle-click removes, Shift + left-click whispers the step again. *Summon next* (also
+  `/click BagLadySummonNext`) takes the first customer in your group who needs your stop.
+- Requests: keywords in whispers and other chat ("bag", "sleeping bag", "inv", "invite",
+  "summon", "123", matched as whole words; "bag 3" names the stop, "-bag" leaves). Auto-invite,
+  and an auto-reply that only goes to people who whispered you first - one per cooldown, five an
+  hour per person.
+- Step tracking from the quest log of group members, NaowhForever, Questie, Attune, whispered
+  numbers and your own summons; the squares set it by hand.
+- Payments: trade gold is credited to the customer when the trade completes; deliveries are
+  charged per summon, once for the chain, or not at all (tips). Unpaid customers are marked.
+- Advertising: per-channel timers, two sets of three variants, sent by your click on
+  *Advertise* or `/bl ads`. A message that doesn't fit a chat line is skipped, not cut.
+- Message templates with tokens, live preview and byte counter.
+- Blacklist and history.
+- Sync between your warlocks: customers, payments (kept per warlock, so nothing is lost when two
+  record at once), removals, blacklist, stops and shard counts. Trust by listed name, or by an
+  optional pass phrase.
+- Soul shard warning at a count you choose (*Options -> Service*).
+- Settings in the addon's own window with profiles; minimap button.

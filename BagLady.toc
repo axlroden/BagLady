@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: |cff9482c9Bag|r Lady
+## Notes: Cozy Sleeping Bag summoning service: customer list with click-to-summon, chain progress per customer, ads, whisper replies, auto-invite, payments, blacklist and sync between your warlocks.
+## Author: Pytte
+## Version: 0.1.0
+## IconTexture: Interface\Icons\INV_Misc_Bag_10
+## SavedVariables: BagLadyDB
+## OptionalDeps: NaowhForever, Questie, Attune, NaowhForever_Discovery
+## X-Category: Class
+## X-License: MIT
+
+embeds.xml
+UI.lua
+Core.lua
+Data.lua
+Customers.lua
+Quests.lua
+Sync.lua
+Requests.lua
+Payments.lua
+Summon.lua
+Ads.lua
+MainWindow.lua
+Options.lua

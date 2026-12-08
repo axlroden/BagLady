@@ -1,0 +1,158 @@
+local ADDON, ns, T = ...
+local D = ns.Data
+
+T.test("quest ids per faction", function()
+	T.eq(D.QuestIDs("Alliance"), { 79008, 79192, 79980, 79974, 79975, 79976 })
+	T.eq(D.QuestIDs("Horde"), { 79007, 79192, 79980, 79974, 79975, 79976 })
+	T.eq(D.QuestIDs("H"), D.QuestIDs("horde"))
+	T.eq(#D.QuestIDs(), 7)
+	T.eq(D.ITEM, 211527)
+end)
+
+T.test("stations per faction", function()
+	T.eq(D.Station(1, "Alliance").zone, "The Barrens")
+	T.eq(D.Station(1, "Horde").zone, "Westfall")
+	T.eq(D.START.Alliance.zone, "Westfall")
+	T.eq(D.START.Horde.zone, "The Barrens")
+	for _, f in ipairs({ "Alliance", "Horde" }) do
+		T.eq(D.Station(2, f).zone, "Stonetalon Mountains")
+		T.eq(D.Station(3, f).zone, "Loch Modan")
+		T.eq(D.Station(4, f).zone, "Arathi Highlands")
+		for n = 1, 4 do
+			local s = D.Station(n, f)
+			T.eq(s.id, n)
+			T.ok(s.uiMapID > 0 and s.x > 0 and s.y > 0, "coords")
+			T.ok(#s.objects >= 1 and s.objects[1].name ~= "", "objects")
+			T.ok(s.objectText ~= "" and s.instructions ~= "" and s.name ~= "", "texts")
+		end
+	end
+	T.eq(D.Station(2, "Alliance").uiMapID, 1442)
+	T.eq(D.Station(3).uiMapID, 1432)
+	T.eq(D.Station(4).uiMapID, 1417)
+	T.eq(D.Station(5), nil)
+	T.eq(D.StationName(5), "Done")
+	T.eq(D.StationName(2), "Stonetalon")
+end)
+
+T.test("StationForQuest", function()
+	T.eq(D.StationForQuest(79008, "Alliance"), 1)
+	T.eq(D.StationForQuest(79007, "Horde"), 1)
+	T.eq(D.StationForQuest(79007, "Alliance"), nil)
+	T.eq(D.StationForQuest(79008, "Horde"), nil)
+	T.eq(D.StationForQuest(79008), 1)
+	T.eq(D.StationForQuest(79007), 1)
+	T.eq(D.StationForQuest(79192, "Alliance"), 2)
+	T.eq(D.StationForQuest(79980, "Horde"), 2)
+	T.eq(D.StationForQuest(79974), 3)
+	T.eq(D.StationForQuest(79975), 4)
+	T.eq(D.StationForQuest(79976), 4)
+	T.eq(D.StationForQuest("79974"), 3)
+	T.eq(D.StationForQuest(12345), nil)
+	T.eq(D.StationForQuest(nil), nil)
+end)
+
+T.test("StationFromCompleted", function()
+	T.eq(D.StationFromCompleted({}, "Alliance"), 1)
+	T.eq(D.StationFromCompleted(nil, "Horde"), 1)
+	T.eq(D.StationFromCompleted({ [79008] = true }, "Alliance"), 2)
+	T.eq(D.StationFromCompleted({ [79007] = true }, "Horde"), 2)
+	T.eq(D.StationFromCompleted({ [79007] = true }), 2)
+	T.eq(D.StationFromCompleted({ [79008] = true, [79192] = true }, "Alliance"), 2)
+	T.eq(D.StationFromCompleted({ [79980] = true }, "Alliance"), 3)
+	T.eq(D.StationFromCompleted({ [79974] = true }, "Horde"), 4)
+	T.eq(D.StationFromCompleted({ [79975] = true }, "Horde"), 4)
+	T.eq(D.StationFromCompleted({ [79976] = true }, "Horde"), D.DONE)
+	T.eq(D.StationFromCompleted({ [4711] = true }, "Horde"), 1)
+end)
+
+T.test("StationFromQuests takes the furthest answer", function()
+	T.eq(D.StationFromQuests({ [79974] = true }, { [79008] = true }, "Alliance"), 3)
+	T.eq(D.StationFromQuests({}, { [79980] = true }, "Alliance"), 3)
+	T.eq(D.StationFromQuests({ [79192] = true }, nil, "Alliance"), 2)
+	T.eq(D.StationFromQuests({}, {}, "Alliance"), nil)
+	T.eq(D.StationFromQuests({ [1] = true }, { [2] = true }), nil)
+end)
+
+T.test("StationForZone", function()
+	T.eq(D.StationForZone("The Barrens", "Alliance"), 1)
+	T.eq(D.StationForZone("The Barrens", "Horde"), nil)
+	T.eq(D.StationForZone("Westfall", "Horde"), 1)
+	T.eq(D.StationForZone("Westfall", "Alliance"), nil)
+	T.eq(D.StationForZone("Westfall"), 1)
+	T.eq(D.StationForZone("stonetalon mountains", "Horde"), 2)
+	T.eq(D.StationForZone(1442, "Alliance"), 2)
+	T.eq(D.StationForZone(1432), 3)
+	T.eq(D.StationForZone("Loch Modan", "A"), 3)
+	T.eq(D.StationForZone(1417, "Horde"), 4)
+	T.eq(D.StationForZone("Arathi Highlands"), 4)
+	T.eq(D.StationForZone("Hillsbrad Foothills", "Alliance"), 4)
+	T.eq(D.StationForZone(1424), 4)
+	T.eq(D.StationForZone(1413, "Alliance"), 1)
+	T.eq(D.StationForZone(1436, "Horde"), 1)
+	T.eq(D.StationForZone("Orgrimmar"), nil)
+	T.eq(D.StationForZone(nil), nil)
+end)
+
+T.test("chain order and pips", function()
+	local chain = D.Chain("Horde")
+	T.eq(#chain, 6)
+	T.eq(chain[1], { quest = 79007, station = 1 })
+	T.eq(chain[6], { quest = 79976, station = 4 })
+	T.eq(D.PipStates(3), { "done", "done", "current", "pending" })
+	T.eq(D.PipStates(D.DONE), { "done", "done", "done", "done" })
+	T.eq(D.PipStates(1, { [3] = true }), { "current", "pending", "done", "pending" })
+end)
+
+T.test("Attune keys", function()
+	T.eq(D.AttuneKey("Horde", 30), "90-30")
+	T.eq(D.AttuneKey("Alliance", 130), "95-130")
+	T.eq(D.AttuneKey(nil, 30), nil)
+	local faction, step, info = D.AttuneStep("95-50")
+	T.eq(faction, "Alliance"); T.eq(step, 50); T.eq(info, { kind = "turnin", quest = 79192 })
+	T.eq(D.AttuneStep("366-130"), nil)
+	T.eq(D.AttuneStep("90-15"), nil)
+end)
+
+T.test("StationFromAttune", function()
+	local s, f = D.StationFromAttune({ ["95-10"] = true })
+	T.eq(s, 1); T.eq(f, "Alliance")
+	s, f = D.StationFromAttune({ ["95-10"] = true, ["95-20"] = true })
+	T.eq(s, 1)
+	s, f = D.StationFromAttune({ ["90-20"] = true, ["90-30"] = true, ["90-40"] = true })
+	T.eq(s, 2); T.eq(f, "Horde")
+	T.eq((D.StationFromAttune({ "95-20", "95-30", "95-40", "95-50", "95-60", "95-70", "95-80" })), 3)
+	T.eq((D.StationFromAttune({ ["95-90"] = true, ["95-100"] = true })), 4)
+	T.eq((D.StationFromAttune({ ["95-110"] = true })), 4)
+	T.eq((D.StationFromAttune({ ["95-130"] = true })), D.DONE)
+	T.eq((D.StationFromAttune({ ["90-140"] = true })), D.DONE)
+	T.eq((D.StationFromAttune({ ["366-130"] = true })), nil)
+	T.eq((D.StationFromAttune({ ["90-50"] = true }, "Alliance")), nil)
+	T.eq((D.StationFromAttune({ ["95-70"] = false, ["95-30"] = true })), 2)
+end)
+
+T.test("default step message fits a chat line at every station", function()
+	local long = { key = "maximilianus thunderhammerson", name = "Maximilianus Thunderhammerson", station = 2, faction = "Alliance" }
+	for _, faction in ipairs({ "Alliance", "Horde" }) do
+		WoW.state.units.player.faction = faction
+		for n = 1, 4 do
+			ns.Set("service.station", n)
+			T.eq(ns.MyStation(), n)
+			for _, key in ipairs({ "step", "incoming", "reply", "invite", "queue", "clickers", "unpaid", "thanks", "finished" }) do
+				local msg = ns.Message(key, long)
+				local ok, bytes = ns.FitsChat(msg)
+				T.ok(ok, key .. " at station " .. n .. " is " .. bytes .. " bytes: " .. msg)
+				T.no(msg:find("{"), "unexpanded token in " .. msg)
+			end
+		end
+	end
+	for _, set in ipairs({ "A", "B" }) do
+		for i = 1, 3 do
+			local template = ns.Get("messages.ads." .. set .. "." .. i)
+			if template ~= "" then
+				local msg = ns.Format(template, ns.Tokens())
+				T.ok(ns.FitsChat(msg), msg)
+				T.no(msg:find("{"), "unexpanded token in " .. msg)
+			end
+		end
+	end
+end)
