@@ -8,6 +8,8 @@
 ## OptionalDeps: NaowhForever, Questie, Attune, NaowhForever_Discovery
 ## X-Category: Class
 ## X-License: MIT
+## X-Website: https://github.com/axlroden/BagLady
+## X-Curse-Project-ID: 1862102
 
 embeds.xml
 UI.lua

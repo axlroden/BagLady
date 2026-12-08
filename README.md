@@ -1,3 +1,5 @@
+<p align="center"><img src="media/logo.png" width="128" alt="Bag Lady logo"></p>
+
 # Bag Lady
 
 A summoning-service desk for the **Cozy Sleeping Bag** quest chain on **WoW Forever**. You park
