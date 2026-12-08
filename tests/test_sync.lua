@@ -87,7 +87,7 @@ T.test("login: HELLO to the listed peers, and nothing more until they answer", f
 	T.eq(targets, { ["Lock Two"] = true, ["Lock Four"] = true })
 	T.eq(hellos[1].channel, "WHISPER")
 	local d = hellos[1].data
-	T.eq(d.name, "Pytte Soulreaper"); T.eq(d.version, "0.1.0"); T.eq(d.station, 2); T.eq(d.zone, "Stonetalon Mountains")
+	T.eq(d.name, "Pytte Soulreaper"); T.eq(d.version, "0.2.0"); T.eq(d.station, 2); T.eq(d.zone, "Stonetalon Mountains")
 	T.eq(d.reply, true); T.eq(d.auth, nil, "no pass phrase, no proof")
 
 	-- a local change now goes nowhere: nobody has answered this session
