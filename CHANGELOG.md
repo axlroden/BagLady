@@ -1,5 +1,14 @@
 # Bag Lady
 
+## 0.3.0
+
+- **Start / Stop:** Bag Lady only talks while the service is started. Press *Start* in the
+  customer window (or `/bl start`). Stopped, it doesn't answer or invite when someone says one of
+  your keywords, doesn't list group members, whispers and announces nothing when you cast a Ritual
+  of Summoning, doesn't count trades and calls for no ads (Advertise and Invite all are greyed
+  out). What you click yourself still works. It keeps running through a /reload and is stopped
+  after a fresh login. The minimap tooltip shows which it is.
+
 ## 0.2.0
 
 - Group members are listed automatically: everyone who joins your party or raid becomes a

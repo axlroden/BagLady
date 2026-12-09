@@ -257,7 +257,7 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
 		key, name = CastTarget()
 	end
 	casting, clicked = nil, nil
-	if not name then return end
+	if not name or not ns.Running() then return end   -- stopped: a Ritual for anyone, said nothing
 	local C = Customers()
 	local entry = C and key and C.Get(key)
 	if not entry then

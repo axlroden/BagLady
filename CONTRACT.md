@@ -124,6 +124,7 @@ Bus events (who fires them; `origin` is `"local"` or `"sync"`):
 | `ROSTER_CHANGED` | - | Core, after the group roster was rebuilt |
 | `STATION_CHANGED` | `station, oldStation` (1-4 or nil) | Core |
 | `PENDING_CHANGED` | `count` (lines waiting for a click) | Core |
+| `RUNNING_CHANGED` | `on` (the service was started / stopped) | Core (`ns.SetRunning`, and a fresh login) |
 | `CUSTOMER_ADDED` | `key, entry, origin` | Customers, once when an entry is created (before `CUSTOMER_CHANGED`) |
 | `CUSTOMER_CHANGED` | `key, entry, origin` | Customers, after any change to an entry |
 | `CUSTOMER_DELIVERED` | `key, station, entry, repeated` | Customers (`MarkDelivered`, local only; `repeated` = that stop was delivered before) |
@@ -205,7 +206,15 @@ ns.ChannelId(nameOrNumber)                 -- id, fullName or nil ("General" mat
 ns.FlushPending(count)                     -- send queued lines (all, or at most count); returns number sent
 ns.PendingCount()                          -- lines waiting for a click
 ns.ClearPending()
+ns.Running()                               -- true while the service is started
+ns.SetRunning(on)                          -- Start / Stop (prints, clears queued lines on stop)
 ```
+
+While the service is stopped (`ns.Running()` false) nothing talks on its own: `Requests.Handle`
+ignores chat (no reply, invite or listing), group members are not listed automatically, a Ritual
+whispers and announces nothing (and starts no summon), a completed trade is not counted or
+thanked, and `Ads.Due` / `SendDue` give 0 (`NextIn` nil). Clicks in the window still act. It is
+started per character, kept through a /reload and stopped by a fresh login.
 
 `chatType`: `SAY`, `YELL`, `PARTY`, `RAID`, `GUILD`, `WHISPER`, `CHANNEL`, or `GROUP` (raid, else
 party). `target`: whisper name, or channel name/number. `ns.Send` trims, strips line breaks,
@@ -320,6 +329,7 @@ Options adds no settings of its own; if a module needs a new setting it must be 
 | `station` | last station (1-4 or nil) | Core |
 | `adLast` | `{ [channelKey] = ns.Now() of the last ad }` | Ads |
 | `adVariant` | `{ [channelKey] = index of the variant sent last }` | Ads |
+| `running` | the service is started (bool) | Core (`ns.SetRunning`; false after a fresh login) |
 
 ---
 
@@ -755,12 +765,13 @@ Frame name `BagLadyMain` (`combatLocked = true`, `scale`/`alpha`/`escClose`/`unl
 (All / 1-4 / Done, with counts). `UI.ScrollList` with `SecureActionButtonTemplate` rows:
 class-coloured name, `UI.Pips` (click = `Customers.SetStation(key, i, "manual")`), status
 (`Summon.StatusText`), paid/owed, source; `build` calls `Summon.SetupRow(row)`, `paint` calls
-`Summon.BindRow(row, entry)` only when `not inCombat`. Footer: Advertise (glows on `ADS_DUE`,
+`Summon.BindRow(row, entry)` only when `not inCombat`. Footer: Start / Stop (`ns.SetRunning`;
+lit while stopped, and Advertise and Invite all are disabled until started), Advertise (glows on `ADS_DUE`,
 click = `Ads.SendDue()` + `ns.FlushPending()`), `Summon.NextButton(win)`, Invite all
 (`Requests.InviteAll()`), Options. Compact mode hides the summary card only (its facts move to
 the subtitle); the four buttons stay. Refreshes on
 `CUSTOMER_CHANGED`, `CUSTOMER_REMOVED`, `ROSTER_CHANGED`, `STATION_CHANGED`, `PAYMENT`,
-`ADS_DUE`, `PENDING_CHANGED`, `SHARDS_CHANGED`, `PEERS_CHANGED` (coalesced to one refresh per
+`ADS_DUE`, `PENDING_CHANGED`, `SHARDS_CHANGED`, `PEERS_CHANGED`, `RUNNING_CHANGED` (coalesced to one refresh per
 frame) and once a second while shown (wait times).
 
 ### 7.9 Options (`ns.modules.Options`) - Options.lua

@@ -45,8 +45,13 @@ and keeps all of that in step between your warlock accounts.
 3. *Options -> Service*: your prices, and the stop you serve - "Auto" takes it from the zone you
    stand in, or fix it to 1-4.
 4. *Options -> Sync*: list your other warlocks (first name and surname) - on every one of them.
-5. Stand at your stop with soul shards and two helpers for the portal, open `/bl`, and click
-   *Advertise* when it lights up.
+5. Stand at your stop with soul shards and two helpers for the portal, open `/bl`, press
+   *Start*, and click *Advertise* when it lights up.
+
+Bag Lady stays quiet until you press *Start*: no auto-replies or invites when someone says
+"summon", no whispers or "need clicks" lines when you cast a Ritual for a friend, no ads, and
+trades aren't counted. *Stop* (or `/bl stop`) makes it quiet again. It keeps running through a
+`/reload` and is stopped again after a fresh login.
 
 ## Adding customers
 
@@ -166,6 +171,7 @@ Limits you should know:
 | Command | |
 |---|---|
 | `/bl` (or `/baglady`) | Show / hide the customer window |
+| `/bl start` / `/bl stop` | Start or stop the service (stopped: Bag Lady says nothing on its own) |
 | `/bl options [tab]` | Open the settings (General, Service, Requests, Messages, Advertising, Quests, Sync, Customers, Profiles) |
 | `/bl ads` | Send the advertising messages that are due |
 | `/bl sync` | Sync with your other warlocks now |
@@ -182,6 +188,10 @@ Limits you should know:
 
 The addon has an offline test suite, but these things only a live client can confirm. Go through
 them once before relying on it.
+
+Start / Stop
+- [ ] After logging in the window shows *Start*; whisper yourself "bag" from another character:
+      no reply. Press *Start*: the next "bag" gets the reply and an invite. `/reload`: still running.
 
 Names
 - [ ] `/dump UnitName("party1")` - is the second value the surname? The addon builds

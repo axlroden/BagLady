@@ -480,6 +480,9 @@ function WoW.LoadAddon(name, files, toc)
 	S.loggedIn = true
 	WoW.Fire("PLAYER_LOGIN")
 	WoW.Fire("PLAYER_ENTERING_WORLD", true, false)
+	-- A fresh login leaves the service stopped; the tests serve customers, so
+	-- it is started (test_running.lua covers the stopped side).
+	if ns.db and ns.db.char then ns.db.char.running = true end
 	return ns
 end
 

@@ -254,6 +254,7 @@ function M.Handle(sender, text, channel)
 	-- Only a whisper opens the door for automatic whispers back; a request in
 	-- say, yell, the group or the guild is served without one.
 	if channel == "WHISPER" then contacted[key] = true end
+	if not ns.Running() then return nil end   -- stopped: no replies, no invites
 	if not ns.Get("requests.enabled") or not ns.Get("requests.listen." .. channel) then return nil end
 	local C = Customers()
 	local kind, station = M.Classify(text)
@@ -462,7 +463,7 @@ end
 
 local function Sweep()
 	sweepQueued = false
-	if not ns.Get("requests.autoAddGroup") then return end
+	if not ns.Running() or not ns.Get("requests.autoAddGroup") then return end
 	local C, now, again = Customers(), GetTime(), false
 	if not (C and C.Get) then return end
 	for key, unit in pairs(ns.Roster()) do
@@ -532,10 +533,11 @@ ns.On("PLAYER_LOGIN", function()
 	if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, HI_PREFIX) end
 end)
 
--- Switching the setting on lists the group that is already there.
+-- Switching the setting on (or starting the service) lists the group that is
+-- already there.
 local wasAuto
 function M:Apply()
-	local auto = ns.Get("requests.autoAddGroup") and true or false
+	local auto = ns.Get("requests.autoAddGroup") and ns.Running() and true or false
 	if auto and wasAuto == false then M.SweepGroup() end
 	wasAuto = auto
 end

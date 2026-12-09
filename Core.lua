@@ -153,6 +153,7 @@ ns.defaults = {
 		lastSync = {},            -- name key -> time of the last full sync with that peer
 	},
 	char = {
+		running = false,          -- the service is on (Start / Stop); off again after a fresh login
 		session = { started = 0, earned = 0, payments = 0, summons = 0, customers = 0 },
 		station = nil,            -- station this character was at last (1-4)
 		adLast = {},              -- channel key -> ns.Now() of the last ad sent there
@@ -825,6 +826,7 @@ end
 
 local HELP = {
 	"/bl  - show/hide the customer window",
+	"/bl start | stop  - start or stop the service (stopped: no replies, invites, summon whispers or ads)",
 	"/bl options  - open the settings",
 	"/bl ads  - send the advertising messages that are due",
 	"/bl sync  - sync customers with your other warlocks now",
@@ -857,8 +859,12 @@ function BL:SlashCmd(input)
 	rest = Trim(rest and input:match("^%s*%S+%s+(.-)%s*$") or "")
 	if cmd == "" or cmd == "toggle" or cmd == "show" then
 		Need(Call("MainWindow", "Toggle"), "The customer window")
+	elseif cmd == "start" or cmd == "stop" then
+		ns.SetRunning(cmd == "start")
 	elseif cmd == "options" or cmd == "config" or cmd == "settings" then
 		Need(Call("Options", "Toggle", rest ~= "" and rest or nil), "The settings window")
+	elseif (cmd == "ads" or cmd == "ad" or cmd == "advertise") and not ns.Running() then
+		ns.Print("the service is stopped - press Start (or /bl start) first.")
 	elseif cmd == "ads" or cmd == "ad" or cmd == "advertise" then
 		-- A slash command is typed, so this runs from a key press.
 		local found, sent = Call("Ads", "SendDue")
@@ -909,6 +915,37 @@ function ns.ResetPositions()
 end
 
 --==========================================================================
+--  RUNNING  (Start / Stop)
+--==========================================================================
+
+-- While the service is stopped Bag Lady says nothing on its own: it doesn't
+-- answer or invite on keywords, list group members, whisper or announce
+-- summons, count trades or call for ads. What you click yourself still works.
+-- It stays on through a /reload and is off after a fresh login.
+function ns.Running() return ns.db ~= nil and ns.db.char.running == true end
+
+function ns.SetRunning(on)
+	on = on and true or false
+	if ns.db.char.running == on then return end
+	ns.db.char.running = on
+	if on then
+		ns.Print("service started: answering requests, inviting and whispering customers. |cff59f0dc/bl stop|r stops it.")
+	else
+		ns.ClearPending()
+		ns.Print("service stopped: Bag Lady stays quiet until you press Start.")
+	end
+	ns.Fire("RUNNING_CHANGED", on)
+	ns.Apply()
+end
+
+ns.On("PLAYER_ENTERING_WORLD", function(isInitialLogin)
+	if isInitialLogin == true and ns.db and ns.db.char.running then
+		ns.db.char.running = false
+		ns.Fire("RUNNING_CHANGED", false)
+	end
+end)
+
+--==========================================================================
 --  LIFECYCLE
 --==========================================================================
 
@@ -931,6 +968,7 @@ function BL:OnInitialize()
 			end,
 			OnTooltipShow = function(tt)
 				tt:AddLine("Bag Lady  " .. ns.Version())
+				tt:AddLine(ns.Running() and "|cff59f0dcService running|r" or "|cff9ba7c8Service stopped (press Start in the window)|r")
 				local station = ns.MyStation()
 				local info = station and ns.Data and ns.Data.Station(station, ns.Faction())
 				tt:AddLine("|cff9ba7c8Station: " .. (info and (station .. " - " .. info.zone) or "none") .. "|r")

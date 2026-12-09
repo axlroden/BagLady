@@ -166,6 +166,7 @@ ns.On("UI_INFO_MESSAGE", function(_, message)
 	if not ERR_TRADE_COMPLETE or message ~= ERR_TRADE_COMPLETE then return end
 	local done = trade
 	trade = nil
+	if not ns.Running() then return end   -- stopped: trades are your own business
 	if done.closedAt and GetTime() - done.closedAt > CLOSE_GRACE then return end
 	if not done.partner then return end
 	local net = (done.received or 0) - (done.given or 0)

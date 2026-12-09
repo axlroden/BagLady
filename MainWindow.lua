@@ -463,6 +463,23 @@ local function Advertise()
 	M.Refresh()
 end
 
+local function StartStop()
+	ns.SetRunning(not ns.Running())
+end
+
+-- Start lights up while the service is stopped; Advertise and Invite all
+-- wait for it.
+local function PaintRunning()
+	local btn, on = buttons.start, ns.Running()
+	btn:SetText(on and "Stop" or "Start")
+	if btn.primary ~= (not on) then
+		btn.primary = not on
+		btn:GetScript("OnLeave")(btn)
+	end
+	buttons.advertise:SetDisabled(not on)
+	buttons.invite:SetDisabled(not on)
+end
+
 local function InviteAll()
 	local n = Call("Requests", "InviteAll")
 	Flash(n == nil and "inviting is not available" or format("%d invite%s sent", n, n == 1 and "" or "s"))
@@ -523,12 +540,13 @@ local function Layout()
 		list:SetPoint("TOPLEFT", UI.PAD, y)
 		list:SetSize(LIST_W, listH)
 		y = y - listH - GAP
-		local bw = floor((LIST_W - GAP * 4) / 5)
-		for i, name in ipairs({ "advertise", "next", "add", "invite", "options" }) do
+		local order = { "start", "advertise", "next", "add", "invite", "options" }
+		local bw = floor((LIST_W - GAP * (#order - 1)) / #order)
+		for i, name in ipairs(order) do
 			local btn = buttons[name]
 			btn:ClearAllPoints()
 			btn:SetPoint("TOPLEFT", UI.PAD + (i - 1) * (bw + GAP), y)
-			btn:SetSize(i == 5 and LIST_W - (bw + GAP) * 4 or bw, BTN_H)
+			btn:SetSize(i == #order and LIST_W - (bw + GAP) * (#order - 1) or bw, BTN_H)
 		end
 		-- Compact mode drops the summary card only: the buttons stay.
 		y = y - BTN_H - GAP
@@ -555,6 +573,8 @@ local function BuildSummary()
 end
 
 local function BuildButtons()
+	buttons.start = UI.Button(win, "Start", 10, BTN_H, StartStop, true,
+		"Start or stop the service. Stopped, Bag Lady says nothing on its own: no replies or invites on keywords, no summon whispers or group lines, no ads, trades not counted.")
 	local adv = UI.Button(win, "Advertise", 10, BTN_H, Advertise, false,
 		"Sends the advertising messages that are due - one click, because public channels only accept messages from a click.")
 	adv.glow = CreateFrame("Frame", nil, adv)
@@ -588,6 +608,7 @@ end
 local function Tick()
 	if not (win and win:IsShown()) then return end
 	PaintHeader()
+	PaintRunning()
 	PaintAds()
 	PaintFooter()
 	for i = 1, list.count do
@@ -657,6 +678,7 @@ function M.Refresh()
 	PaintTabs()
 	M.dirty = list:Update(Items(ns.Get("filter")), PaintRow) == false or nil
 	PaintHeader()
+	PaintRunning()
 	PaintAds()
 	PaintFooter()
 end
@@ -715,6 +737,6 @@ local function Queue()
 end
 
 for _, event in ipairs({ "CUSTOMER_CHANGED", "CUSTOMER_REMOVED", "BLACKLIST_CHANGED", "ROSTER_CHANGED", "STATION_CHANGED",
-	"PAYMENT", "ADS_DUE", "PENDING_CHANGED", "SHARDS_CHANGED", "PEERS_CHANGED", "SUMMON_STARTED", "SYNCED" }) do
+	"PAYMENT", "ADS_DUE", "PENDING_CHANGED", "SHARDS_CHANGED", "PEERS_CHANGED", "SUMMON_STARTED", "SYNCED", "RUNNING_CHANGED" }) do
 	ns.Listen(event, Queue)
 end

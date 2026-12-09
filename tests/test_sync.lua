@@ -87,7 +87,7 @@ T.test("login: HELLO to the listed peers, and nothing more until they answer", f
 	T.eq(targets, { ["Lock Two"] = true, ["Lock Four"] = true })
 	T.eq(hellos[1].channel, "WHISPER")
 	local d = hellos[1].data
-	T.eq(d.name, "Pytte Soulreaper"); T.eq(d.version, "0.2.0"); T.eq(d.station, 2); T.eq(d.zone, "Stonetalon Mountains")
+	T.eq(d.name, "Pytte Soulreaper"); T.eq(d.version, "0.3.0"); T.eq(d.station, 2); T.eq(d.zone, "Stonetalon Mountains")
 	T.eq(d.reply, true); T.eq(d.auth, nil, "no pass phrase, no proof")
 
 	-- a local change now goes nowhere: nobody has answered this session
@@ -113,7 +113,7 @@ T.test("a HELLO that asks for a reply gets a HELLO and the full list", function(
 	Setup(false)
 	C.Upsert("Bob Builder", {}, "whisper")
 	Settle(); wipe(out)
-	local text = ns.BL:Serialize({ v = 1, kind = "HELLO", from = "lock two", data = { name = "Lock Two", version = "0.2.0", station = 4, zone = "Arathi Highlands", shards = 7, reply = true, full = true } })
+	local text = ns.BL:Serialize({ v = 1, kind = "HELLO", from = "lock two", data = { name = "Lock Two", version = "0.3.0", station = 4, zone = "Arathi Highlands", shards = 7, reply = true, full = true } })
 	WoW.Fire("CHAT_MSG_ADDON", ns.COMM_PREFIX, text, "WHISPER", "Lock-Two")   -- through AceComm
 	local hello, full = Sent("HELLO"), Sent("FULL")
 	T.eq(#hello, 1); T.eq(hello[1].target, "Lock-Two"); T.eq(hello[1].data.reply, false)
@@ -123,7 +123,7 @@ T.test("a HELLO that asks for a reply gets a HELLO and the full list", function(
 	T.eq(#peers, 1)
 	local p = peers[1]
 	T.eq(p.key, "lock two"); T.eq(p.name, "Lock Two"); T.eq(p.station, 4); T.eq(p.zone, "Arathi Highlands")
-	T.eq(p.shards, 7); T.eq(p.version, "0.2.0"); T.eq(p.online, true); T.eq(p.trusted, true); T.eq(p.seen, ns.Now())
+	T.eq(p.shards, 7); T.eq(p.version, "0.3.0"); T.eq(p.online, true); T.eq(p.trusted, true); T.eq(p.seen, ns.Now())
 	T.eq(g.peers["lock two"].station, 4)
 	T.eq(#Sync.PeerAt(4), 1); T.eq(Sync.PeerAt(4)[1].name, "Lock Two"); T.eq(Sync.PeerAt(2), {})
 	-- a second HELLO right away doesn't send everything twice

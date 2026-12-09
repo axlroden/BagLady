@@ -96,8 +96,9 @@ local function Wait(ch)
 	return max(0, (cfg.interval or 300) - (ns.Now() - last))
 end
 
--- How many channels have a message due.
+-- How many channels have a message due (none while the service is stopped).
 function M.Due()
+	if not ns.Running() then return 0 end
 	local n = 0
 	for _, ch in ipairs(CHANNELS) do
 		if Wait(ch) == 0 then n = n + 1 end
@@ -107,6 +108,7 @@ end
 
 -- Seconds until the next channel is due: 0 when one is, nil when none is on.
 function M.NextIn()
+	if not ns.Running() then return nil end
 	local best
 	for _, ch in ipairs(CHANNELS) do
 		local wait = Wait(ch)
@@ -163,6 +165,7 @@ end
 -- A variant that is too long is skipped for another one of its set; when
 -- none fits the channel waits out its interval. Returns the number sent.
 function M.SendDue(limit)
+	if not ns.Running() then return 0 end
 	local sent = 0
 	for _, ch in ipairs(CHANNELS) do
 		if limit and sent >= limit then break end
