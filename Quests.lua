@@ -280,12 +280,14 @@ local function FinishSurvey(key)
 		end
 		if count.Alliance ~= count.Horde then side = count.Alliance > count.Horde and "Alliance" or "Horde" end
 	end
-	local station, faction = D.StationFromAttune(reply.keys, side)
+	local station, faction, known = D.StationFromAttune(reply.keys, side)
 	local fields = {}
 	if faction and not entry.faction then fields.faction = faction end
 	if reply.class and not entry.class then fields.class = reply.class end
 	if reply.level and not entry.level then fields.level = reply.level end
 	if next(fields) then C.Upsert(entry.name, fields, "addon") end
+	-- No quest picked up yet: whoever waits for the start still needs it.
+	if not known and entry.station == D.FIRST then return end
 	if station and entry.status ~= "finished" then C.SetStation(key, station, "addon") end
 end
 

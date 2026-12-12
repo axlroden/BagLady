@@ -26,14 +26,10 @@ function M.Keywords()
 	return ns.SplitList(ns.Get("requests.keywords"), true)
 end
 
--- A digit 1-4 standing on its own in the text ("to 3 please", not "123").
-local function LoneDigit(text)
-	local n = text:match("%f[%d]([1-4])%f[%D]")
-	return n and tonumber(n) or nil
-end
-
--- The station in a message that is nothing but a number: "3", "step 3", "#3".
+-- The station in a message that is nothing but a number: "3", "step 3", "#3";
+-- "start" is station 0.
 local function StepOnly(msg)
+	if msg == "start" then return 0 end
 	local n = msg:match("^([1-4])$")
 	if not n then
 		for _, word in ipairs(STEP_WORDS) do
@@ -60,9 +56,17 @@ local function FindWord(msg, kw)
 	end
 end
 
--- What a chat line asks for: "request" (with the station 1-4 when a lone
--- digit comes with the keyword), "step" and the station when the message is
--- just that number, "leave" for "-keyword", nil for everything else.
+-- The stop named in the text: a digit 1-4 standing on its own ("to 3 please",
+-- not "123"), or the word "start" (0).
+local function NamedStop(text)
+	local n = text:match("%f[%d]([1-4])%f[%D]")
+	if n then return tonumber(n) end
+	return FindWord(text, "start") and 0 or nil
+end
+
+-- What a chat line asks for: "request" (with the station when a lone digit 1-4
+-- or "start" comes with the keyword), "step" and the station when the message
+-- is just that, "leave" for "-keyword", nil for everything else.
 function M.Classify(text)
 	if not ns.Readable(text) or type(text) ~= "string" then return nil end
 	local msg = ns.Trim(text):lower()
@@ -79,6 +83,10 @@ function M.Classify(text)
 		if numbers then
 			local n, rest = msg:match("^([1-4])%s+(.+)$")
 			if not n then rest, n = msg:match("^(.-)%s+([1-4])$") end
+			if not n then
+				rest = msg:match("^start%s+(.+)$") or msg:match("^(.-)%s+start$")
+				n = rest and 0
+			end
 			if n then
 				for _, kw in ipairs(keywords) do
 					if rest == kw then return "request", tonumber(n) end
@@ -90,7 +98,7 @@ function M.Classify(text)
 			local from, to = FindWord(msg, kw)
 			if from then
 				if not numbers then return "request" end
-				return "request", LoneDigit(msg:sub(1, from - 1) .. " " .. msg:sub(to + 1))
+				return "request", NamedStop(msg:sub(1, from - 1) .. " " .. msg:sub(to + 1))
 			end
 		end
 	end
@@ -296,7 +304,7 @@ function M.Handle(sender, text, channel)
 	C.Touch(key)
 
 	if created then
-		ns.Print(format("%s wants a summon%s.", entry.name, fields.station and (" to stop " .. fields.station) or ""))
+		ns.Print(format("%s wants a summon%s.", entry.name, fields.station and (fields.station == 0 and " to the start" or " to stop " .. fields.station) or ""))
 		ns.Alert("request")
 	end
 	if ns.Get("requests.autoReply") then

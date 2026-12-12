@@ -353,6 +353,17 @@ T.test("a customer is surveyed once per session by the scan", function()
 	ns.Set("quests.attune", false)
 end)
 
+T.test("Attune survey: someone without a quest stays at the start", function()
+	local entry = Setup({})
+	for step, station in pairs({ [10] = 0, [20] = 1 }) do
+		C.SetStation(entry.key, 0, "manual"); entry.source = "whisper"
+		Q.Survey("Bob Builder")
+		Addon("Attune_Channel", "Bob Builder|DONE|" .. D.AttuneKey("Alliance", step), "WHISPER", "Bob-Builder")
+		Addon("Attune_Channel", "Bob Builder|OVER", "WHISPER", "Bob-Builder")
+		T.eq(entry.station, station, "step " .. step)
+	end
+end)
+
 T.test("zone hint: where a grouped customer stands, without changing them", function()
 	local entry = Setup({})
 	S.inRaid = true
@@ -366,7 +377,7 @@ T.test("zone hint: where a grouped customer stands, without changing them", func
 	T.eq((Q.ZoneHint("Bob Builder")), 1)
 	raidZones[1] = "Westfall"
 	S.mapID = 1
-	T.eq(Q.ZoneHint("Bob Builder"), nil, "Westfall is where Alliance starts, not a station")
+	T.eq((Q.ZoneHint("Bob Builder")), 0, "Westfall is where Alliance starts")
 	raidZones[1] = WoW.SECRET
 	T.eq(Q.ZoneHint("Bob Builder"), nil)
 	raidZones[1] = "Stormwind City"

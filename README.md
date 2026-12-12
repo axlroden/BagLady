@@ -10,7 +10,7 @@ and keeps all of that in step between your warlock accounts.
 
 ## Features
 
-- **Customer window** (`/bl`) - one row per customer: name, four squares for the four stops,
+- **Customer window** (`/bl`) - one row per customer: name, five squares for the start and the four stops,
   status (waiting 3m, invited, pending / accepted / declined, at Stonetalon, done), what they paid
   and owe, and where the step is known from. A tab per stop with counts. Header with your stop,
   soul shards, earnings and where your other warlocks are.
@@ -43,7 +43,7 @@ and keeps all of that in step between your warlock accounts.
 2. `/baglady` or `/bl` opens the customer window, `/bl options` the settings (also: the gear in
    the window, or right-click the minimap button).
 3. *Options -> Service*: your prices, and the stop you serve - "Auto" takes it from the zone you
-   stand in, or fix it to 1-4.
+   stand in, or fix it to the start or 1-4.
 4. *Options -> Sync*: list your other warlocks (first name and surname) - on every one of them.
 5. Stand at your stop with soul shards and two helpers for the portal, open `/bl`, press
    *Start*, and click *Advertise* when it lights up.
@@ -61,7 +61,7 @@ trades aren't counted. *Stop* (or `/bl stop`) makes it quiet again. It keeps run
   If someone turns out to run the addon after being listed, they are taken off again.
 - **By request**: a whisper (or group chat line) with one of your keywords.
 - **By hand**: the *Add* button in the customer window (name, target, whole group, one member),
-  the right-click menu of any player ("Bag Lady: add as customer"), `/bl add <name> [1-4]`,
+  the right-click menu of any player ("Bag Lady: add as customer"), `/bl add <name> [start|1-4]`,
   `/bl add` for your target, or `/bl addgroup`.
 
 A customer added without a stop number is placed at the stop you serve as a guess; quest tracking
@@ -69,14 +69,20 @@ or a click on the squares corrects it.
 
 ## A typical service run
 
-The four stops, in the order a customer needs them:
+The start and the four stops, in the order a customer needs them:
 
 | Stop | Alliance customers | Horde customers | They click |
 |---|---|---|---|
+| Start | Westfall, Alexston Farmstead | The Barrens, burnt tower south of Camp Taurajo | Burned-Out Remains |
 | 1 | The Barrens, burnt tower south of Camp Taurajo | Westfall, Alexston Farmstead | Burned-Out Remains |
 | 2 | Stonetalon Mountains, camp north-east of Sun Rock Retreat | same | Pocket Litter, then the Mound of Dirt |
 | 3 | Loch Modan, Stonewrought Dam | same | Carved Figurine |
 | 4 | Arathi Highlands, Thoradin's Wall | same | Messenger Bag, then the Satchel |
+
+The start is where the first quest is picked up. Serve it by standing there (or *Options ->
+Service -> Stop you serve*), or leave it out: customers who travel there themselves begin at stop 1.
+While you serve it, people who ask without naming a stop are put at the start; they can also
+whisper "bag start". Warlocks on an older version don't see customers waiting for the start.
 
 1. One warlock per stop, all in one raid together with the portal clickers. Make the warlocks
    raid assistants: only the leader and assistants can invite.
@@ -175,10 +181,10 @@ Limits you should know:
 | `/bl options [tab]` | Open the settings (General, Service, Requests, Messages, Advertising, Quests, Sync, Customers, Profiles) |
 | `/bl ads` | Send the advertising messages that are due |
 | `/bl sync` | Sync with your other warlocks now |
-| `/bl add <name> [1-4]` | Add a customer by hand (at that stop) |
+| `/bl add <name> [start\|1-4]` | Add a customer by hand (at that stop) |
 | `/bl remove <name>` | Remove a customer |
 | `/bl invite` | Invite everyone who is waiting |
-| `/bl station <1-4\|auto>` | Set the stop you serve |
+| `/bl station <start\|1-4\|auto>` | Set the stop you serve |
 | `/bl lock` / `/bl unlock` | Lock or unlock the window position (Shift + drag always moves it) |
 | `/bl profile <name>` | Switch to (or create) a profile |
 | `/bl resetpos` | Put the windows back in the middle of the screen |

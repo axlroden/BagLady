@@ -1,5 +1,17 @@
 # Bag Lady
 
+## 0.4.0
+
+- **The start is a stop now:** The Barrens for Horde, Westfall for Alliance, where customers pick up
+  the first quest. Stand there and the window says "Start"; it has its own tab and its own (first)
+  square on every row. After the summon the customer moves on to stop 1 as usual, and is charged
+  like for any other stop.
+- While you serve the start, people who ask without naming a stop are put there. They can also
+  whisper "bag start". Anyone who already has the quest goes straight to stop 1.
+- Fix it with *Options, Service, Stop you serve* or `/bl station start`; `/bl add <name> start` adds
+  someone there. Stops 1-4 keep their numbers.
+- Update all your warlocks: older versions don't see customers who are waiting for the start.
+
 ## 0.3.0
 
 - **Start / Stop:** Bag Lady only talks while the service is started. Press *Start* in the

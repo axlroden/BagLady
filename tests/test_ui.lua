@@ -185,7 +185,7 @@ T.test("Pips", function()
 	T.eq(pips.states, { "done", "done", "current", "pending" })
 	pips:Set(5); T.eq(pips.states, { "done", "done", "done", "done" })
 	pips:Set({ "done", "bad", "pending", "pending" }); T.eq(pips.states[2], "bad")
-	pips:Set(ns.Data.PipStates(2)); T.eq(pips.states, { "done", "current", "pending", "pending" })
+	pips:Set(2); T.eq(pips.states, { "done", "current", "pending", "pending" })
 	local clicks = {}
 	pips:OnClick(function(i, button) clicks[#clicks + 1] = i .. button end)
 	pips.pips[3]:Click("LeftButton"); pips.pips[1]:Click("RightButton")

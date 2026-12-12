@@ -8,7 +8,7 @@ T.test("addon object, db and modules", function()
 	T.ok(BagLadyDB, "saved variable created")
 	T.eq(ns.COMM_PREFIX, "BagLady1")
 	T.ok(ns.BL.SendCommMessage and ns.BL.Serialize and ns.BL.RegisterComm, "AceComm and AceSerializer mixed in")
-	T.eq(ns.Version(), "0.3.0")
+	T.eq(ns.Version(), "0.4.0")
 	T.eq(type(ns.db.global.customers), "table")
 	T.eq(type(ns.db.global.blacklist), "table")
 	T.eq(type(ns.db.global.history), "table")
@@ -215,7 +215,14 @@ T.test("my station follows the zone or the setting", function()
 	T.eq(ns.MyStation(), nil)
 	S.zone, S.mapID = "Westfall", 1436
 	WoW.Fire("ZONE_CHANGED_NEW_AREA")
-	T.eq(ns.MyStation(), nil)   -- Westfall is the Alliance start, not a station
+	T.eq(ns.MyStation(), 0)   -- Westfall is the Alliance start
+	S.units.player.faction = "Horde"
+	S.zone, S.mapID = "The Barrens", 1413
+	ns.UpdateStation()
+	T.eq(ns.MyStation(), 0)   -- and the Barrens the Horde one
+	local t = ns.Tokens()
+	T.eq(t.station, "Barrens"); T.eq(t.zone, "The Barrens"); T.eq(t.next, "Westfall")
+	S.zone, S.mapID = "Westfall", 1436
 	S.units.player.faction = "Horde"
 	ns.UpdateStation()
 	T.eq(ns.MyStation(), 1)
@@ -349,7 +356,12 @@ T.test("slash commands survive missing modules", function()
 	end
 	T.ok(#WoW.printed > before)
 	ns.BL:SlashCmd("station 3"); T.eq(ns.Get("service.station"), 3); T.eq(ns.MyStation(), 3)
+	ns.BL:SlashCmd("station start"); T.eq(ns.Get("service.station"), -1); T.eq(ns.MyStation(), 0)
 	ns.BL:SlashCmd("station auto"); T.eq(ns.Get("service.station"), 0)
+	T.eq({ ns.NameAndStop("Bob Builder 3") }, { "Bob Builder", 3 })
+	T.eq({ ns.NameAndStop("Bob Builder Start") }, { "Bob Builder", 0 })
+	T.eq({ ns.NameAndStop("Upstart") }, { "Upstart" })
+	T.eq({ ns.NameAndStop("") }, { "" })
 	ns.BL:SlashCmd("lock"); T.eq(ns.Get("locked"), true)
 	ns.BL:SlashCmd("unlock"); T.eq(ns.Get("locked"), false)
 	ns.db.profile.pos = { "CENTER", "CENTER", 1, 2 }

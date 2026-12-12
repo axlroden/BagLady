@@ -214,7 +214,7 @@ end
 
 local function Station(v)
 	v = tonumber(v)
-	if v and v == math.floor(v) and v >= 1 and v <= 4 then return v end
+	if v and v == math.floor(v) and v >= 0 and v <= 4 then return v end
 end
 
 -- Notes that a peer was heard from, with its presence when the message had some.

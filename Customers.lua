@@ -33,10 +33,10 @@ local function KeyFor(name)
 	return key, ns.DisplayName(full)
 end
 
--- A whole station number 1-5, or nil.
+-- A whole station number 0-5 (0 = the start, 5 = done), or nil.
 local function StationNumber(station)
 	station = tonumber(station)
-	if not station or station ~= floor(station) or station < 1 or station > D.DONE then return nil end
+	if not station or station ~= floor(station) or station < D.FIRST or station > D.DONE then return nil end
 	return station
 end
 
@@ -220,7 +220,7 @@ local function ByStatus(a, b)
 end
 
 -- Customers matching a filter, the ones to deal with first on top:
--- { station = 1-5, status = "waiting" or { waiting = true }, inGroup = bool,
+-- { station = 0-5, status = "waiting" or { waiting = true }, inGroup = bool,
 -- search = "text", unpaid = bool }. Every part is optional.
 function M.List(filter)
 	local list = {}
@@ -284,7 +284,8 @@ function M.Upsert(name, fields, source, origin)
 	local entry, created, changed = g.customers[key], false, false
 	if not entry then
 		created = true
-		local station = StationNumber(fields.station) or 1
+		-- Nothing known: someone asking at the start needs the start.
+		local station = StationNumber(fields.station) or (ns.MyStation() == D.FIRST and D.FIRST) or 1
 		entry = {
 			key = key, name = display, station = station, done = {}, source = source,
 			status = station == D.DONE and "finished" or "waiting",
@@ -327,7 +328,7 @@ function M.Upsert(name, fields, source, origin)
 	return entry, created
 end
 
--- Sets the station a customer needs next (1-5) if the source may; 5 marks
+-- Sets the station a customer needs next (0-5) if the source may; 5 marks
 -- them finished. Returns whether the source was accepted.
 function M.SetStation(key, station, source, origin)
 	local entry = M.Get(key)
@@ -338,7 +339,7 @@ function M.SetStation(key, station, source, origin)
 	return applied
 end
 
--- A summon to station n (1-4) arrived: n is done, the next station is n + 1.
+-- A summon to station n (0-4) arrived: n is done, the next station is n + 1.
 -- A second summon to a stop they already passed counts as a summon but
 -- doesn't move them back; CUSTOMER_DELIVERED says so with repeated = true.
 function M.MarkDelivered(key, station, origin)
@@ -532,7 +533,7 @@ local function Sanitize(entry)
 		updated = entry.updated,
 	}
 	if type(entry.done) == "table" then
-		for n = 1, D.STATIONS do
+		for n = D.FIRST, D.STATIONS do
 			if entry.done[n] then copy.done[n] = true end
 		end
 	end

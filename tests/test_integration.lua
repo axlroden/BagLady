@@ -122,6 +122,50 @@ T.test("a whole service run: request, invite, summon, one charge, payment, sync"
 	T.eq(last.data.money["pytte soulreaper"].paid, 50000); T.eq(last.data.money["pytte soulreaper"].charged, 50000)
 end)
 
+T.test("Horde in the Barrens: the start is served, then Westfall", function()
+	Reset()
+	S.units.player.faction = "Horde"
+	local zone, map = S.zone, S.mapID
+	ns.Set("service.station", 0)
+	S.zone, S.mapID = "The Barrens", 1413
+	ns.UpdateStation()
+	T.eq(ns.MyStation(), 0)
+
+	WoW.Fire("CHAT_MSG_WHISPER", "bag", "Bob-Builder")
+	local entry = C.Get("bob builder")
+	T.eq(entry.station, 0, "asked at the start without a stop")
+	S.inGroup = true
+	S.units.party1 = { name = "Bob", surname = "Builder", class = "MAGE", faction = "Horde", level = 20 }
+	WoW.Fire("GROUP_ROSTER_UPDATE")
+	T.eq(Su.Next(), entry)
+	T.eq({ Su.CanSummon(entry) }, { true })
+	WoW.sent = {}
+	SummonRow(entry, "party1")
+	T.eq(entry.status, "delivered"); T.eq(entry.station, 1); T.eq(entry.done, { [0] = true })
+	T.eq(entry.charged, 50000); T.eq((Su.StatusText(entry)), "at Barrens")
+	local said = table.concat(Whispers("Bob Builder"), " / ")
+	T.ok(said:find("Summoning you to The Barrens", 1, true), said)
+	T.ok(said:find("You're at stop Barrens, Bob: click the Burned-Out Remains", 1, true), said)
+	T.ok(said:find("Next stop: Westfall", 1, true), said)
+	local last
+	for _, m in ipairs(out) do if m.kind == "CUST" then last = m end end
+	T.eq(last.data.station, 1); T.eq(last.data.done, { [0] = true })
+
+	-- a customer waiting for the start arrives by sync, and one who has the quest moves on
+	Incoming("CUST", { name = "Ann Archer", station = 0, status = "waiting", source = "whisper", faction = "Horde",
+		by = "lock two", updated = ns.Now() }, "Lock-Two")
+	T.eq(C.Get("ann archer").station, 0)
+	T.ok(C.SetStation("ann archer", ns.Data.StationForQuest(79007, "Horde"), "unitquest"))
+	T.eq(C.Get("ann archer").station, 1)
+	T.eq(C.Upsert("New Guy", {}, "whisper").station, 0)
+	ns.Set("service.station", 1)
+	T.eq(C.Upsert("Other Guy", {}, "whisper").station, 1)
+
+	S.units.player.faction = "Alliance"
+	S.zone, S.mapID = zone, map
+	ns.UpdateStation()
+end)
+
 T.test("a delivery that arrives by sync is not charged here", function()
 	Reset()
 	local now = ns.Now()

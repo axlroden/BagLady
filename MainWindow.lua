@@ -12,7 +12,7 @@ local WIN_W, ROW_H, ROW_GAP = 640, 26, 2
 local SUMMARY_H, TAB_H, BTN_H, GAP = 44, 26, 26, 8
 local LIST_W = WIN_W - UI.PAD * 2
 local FLASH_TIME = 5     -- seconds a footer message stays
-local FILTERS = { "ALL", "1", "2", "3", "4", "DONE" }
+local FILTERS = { "ALL", "0", "1", "2", "3", "4", "DONE" }
 local COMBAT_HINT = "In combat - the list updates after combat"
 local HINT = "Left: summon   Right: target   Middle: remove   Shift + left: whisper the step   Squares: set the stop"
 
@@ -122,11 +122,11 @@ local function Details(entry)
 	local faction = entry.faction or ns.Faction()
 	local function Add(left, right) lines[#lines + 1] = { left, tostring(right) } end
 	local info = entry.station and D.Station(entry.station, faction)
-	Add("Needs next", Finished(entry) and "nothing - finished" or info and format("stop %d - %s", entry.station, info.zone) or "?")
+	Add("Needs next", Finished(entry) and "nothing - finished" or info and format("%s - %s", D.StopLabel(entry.station):lower(), info.zone) or "?")
 	Add("Status", (StatusOf(entry)))
 	Add("Step known from", SOURCE_TEXT[entry.source] or entry.source or "?")
 	local last
-	for n = 1, D.STATIONS do if entry.done and entry.done[n] then last = n end end
+	for n = D.FIRST, D.STATIONS do if entry.done and entry.done[n] then last = n end end
 	if last then Add("Last stop", D.Station(last, faction).zone) end
 	local _, zone = Call("Quests", "ZoneHint", entry.name)
 	if zone then Add("Standing in", zone) end
@@ -244,18 +244,20 @@ end
 --==========================================================================
 
 -- Left click: this is the stop they need next. Right click: this stop is done.
+-- Pip i is stop i - 1 (the first one is the start).
 local function PipClick(row, i, button)
 	local entry = row.item
 	if not entry then return end
-	local station = button == "RightButton" and i + 1 or i
+	local station = button == "RightButton" and i or i - 1
 	Call("Customers", "SetStation", entry.key, station, "manual")
 end
 
 local function PipTip(row, i, state)
 	local entry = row.item
-	local info = ns.Data.Station(i, entry and entry.faction or ns.Faction())
+	local n = i - 1
+	local info = ns.Data.Station(n, entry and entry.faction or ns.Faction())
 	local what = state == "done" and "done" or state == "current" and "needed next" or "still to come"
-	return format("Stop %d - %s (%s)\nClick: needs this stop next.\nRight-click: this stop is done.", i, info and info.zone or "?", what)
+	return format("%s - %s (%s)\nClick: needs this stop next.\nRight-click: this stop is done.", ns.Data.StopLabel(n), info and info.zone or "?", what)
 end
 
 local function RowEnter(row)
@@ -286,8 +288,8 @@ local function BuildRow(row)
 	row.bar:SetWidth(3)
 	row.bar:Hide()
 	row.name = Column(row, 12, 10, 160, true)
-	row.pips = UI.Pips(row, ns.Data.STATIONS, 10, {
-		gap = 4,
+	row.pips = UI.Pips(row, ns.Data.STATIONS + 1, 10, {
+		gap = 2,
 		onClick = function(i, button) PipClick(row, i, button) end,
 		tip = function(i, state) return PipTip(row, i, state) end,
 	})
@@ -356,11 +358,11 @@ local function StationText()
 	local T = UI.Theme()
 	local station = ns.MyStation()
 	local info = station and ns.Data.Station(station, ns.Faction())
-	local fixed = (ns.Get("service.station") or 0) > 0
+	local fixed = (ns.Get("service.station") or 0) ~= 0
 	if not info then
 		return UI.Hex(UI.WARN) .. "No station|r" .. UI.Hex(T.muted) .. " - not in a chain zone|r"
 	end
-	return format("Station %d - %s%s (%s)|r", station, info.zone, UI.Hex(T.muted), fixed and "fixed" or "auto")
+	return format("%s - %s%s (%s)|r", station == 0 and "Start" or "Station " .. station, info.zone, UI.Hex(T.muted), fixed and "fixed" or "auto")
 end
 
 local function PeersText()
@@ -403,7 +405,7 @@ local function TabLabel(key)
 	if key == "ALL" then return "All", "Every customer" end
 	if key == "DONE" then return "Done", "Customers who finished the chain" end
 	local info = ns.Data.Station(n, ns.Faction())
-	return info.name, format("Stop %d - %s: customers who need this stop next", n, info.zone)
+	return info.name, format("%s - %s: customers who need this stop next", ns.Data.StopLabel(n), info.zone)
 end
 
 local function PaintTabs()
@@ -487,12 +489,12 @@ end
 
 -- Adding by hand: a typed name, your target, the group or one member of it.
 local function AddByName()
-	Prompt("Add a customer: name, then the stop (1-4) if you know it", "", function(text)
+	Prompt("Add a customer: name, then the stop (start or 1-4) if you know it", "", function(text)
 		text = ns.Trim(text)
 		if text == "" then return end
-		local name, station = text:match("^(.-)%s*([1-4])$")
-		if not name or name == "" then name, station = text, nil end
-		Call("Requests", "Add", name, tonumber(station))
+		local name, station = ns.NameAndStop(text)
+		if name == "" then name, station = text, nil end
+		Call("Requests", "Add", name, station)
 	end)
 end
 

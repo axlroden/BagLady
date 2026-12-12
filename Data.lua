@@ -8,6 +8,7 @@ ns.Data = D
 D.ITEM = 211527          -- Cozy Sleeping Bag
 D.LEVEL = 14             -- level needed to start the chain
 D.STATIONS = 4
+D.FIRST = 0              -- the start stop, where step 1 is picked up (before stop 1)
 D.DONE = 5               -- "station" of a customer who has finished the chain
 
 -- Step 1 differs per faction: Alliance starts in Westfall and ends in the
@@ -86,8 +87,10 @@ D.STATION = {
 	Alliance = { WithId(BARRENS, 1), WithId(STONETALON, 2), WithId(LOCH_MODAN, 3), WithId(ARATHI, 4) },
 	Horde    = { WithId(WESTFALL, 1), WithId(STONETALON, 2), WithId(LOCH_MODAN, 3), WithId(ARATHI, 4) },
 }
--- Where a customer accepts step 1 on their own (not a station).
-D.START = { Alliance = WithId(WESTFALL, 0), Horde = WithId(BARRENS, 0) }
+-- The start: where a customer picks up step 1. It is stop 0, shown as "start",
+-- so stops 1-4 keep their numbers in saved lists, sync and whispers.
+D.START = { Alliance = WithId(WESTFALL, D.FIRST), Horde = WithId(BARRENS, D.FIRST) }
+D.STATION.Alliance[D.FIRST], D.STATION.Horde[D.FIRST] = D.START.Alliance, D.START.Horde
 
 -- "Alliance" / "Horde" from "Alliance", "horde", "A", "H"; nil otherwise.
 function D.Faction(faction)
@@ -97,8 +100,8 @@ function D.Faction(faction)
 end
 local Faction = D.Faction
 
--- Station n (1-4) for a faction. Stations 2-4 are the same for both, so
--- faction only matters for station 1 (unknown faction: Alliance's).
+-- Station n (0-4) for a faction. Stations 2-4 are the same for both, so
+-- faction only matters for the start and station 1 (unknown: Alliance's).
 function D.Station(n, faction)
 	return D.STATION[Faction(faction) or "Alliance"][n]
 end
@@ -108,6 +111,11 @@ function D.StationName(n, faction)
 	if n == D.DONE then return "Done" end
 	local s = D.Station(n, faction)
 	return s and s.name or "?"
+end
+
+-- "Start" or "Stop 3", for headers and tooltips.
+function D.StopLabel(n)
+	return n == D.FIRST and "Start" or "Stop " .. tostring(n)
 end
 
 -- The chain's quest ids in order. Without a faction both step-1 quests lead.
@@ -174,7 +182,8 @@ function D.StationFromQuests(active, completed, faction)
 end
 
 -- The station a zone belongs to: a zone name ("Loch Modan") or a uiMapID.
--- Station 1 depends on the faction; without one both step-1 zones count.
+-- The start and station 1 depend on the faction (they are each other's
+-- mirror); without one both zones count as station 1.
 function D.StationForZone(zone, faction)
 	if zone == nil then return nil end
 	local id = tonumber(zone)
@@ -193,15 +202,16 @@ function D.StationForZone(zone, faction)
 			if Matches(s) then return n end
 		end
 	end
+	if faction and Matches(D.START[faction]) then return D.FIRST end
 end
 
--- The customer's progress as pip states for UI.Pips: station = the one needed next.
+-- The customer's progress as pip states for UI.Pips: station = the one needed
+-- next. The first pip is the start, so pip i stands for stop i - 1.
 function D.PipStates(station, done)
 	local states = {}
-	for i = 1, D.STATIONS do
-		if (done and done[i]) or (station and i < station) then states[i] = "done"
-		elseif i == station then states[i] = "current"
-		else states[i] = "pending" end
+	for n = D.FIRST, D.STATIONS do
+		states[n + 1] = ((done and done[n]) or (station and n < station)) and "done"
+			or n == station and "current" or "pending"
 	end
 	return states
 end
@@ -246,8 +256,9 @@ function D.AttuneStep(key)
 end
 
 -- The station needed next from Attune's done keys ({ ["95-30"] = true, ... }
--- or an array of keys). Returns station, faction; nil when no key belongs
--- to the chain.
+-- or an array of keys). Returns station, faction, known; nil when no key
+-- belongs to the chain. known = false: no quest was picked up yet, so station
+-- 1 is a guess and the customer may still need the start.
 function D.StationFromAttune(doneKeys, faction)
 	local active, completed, found = {}, {}, nil
 	faction = Faction(faction)
@@ -268,5 +279,6 @@ function D.StationFromAttune(doneKeys, faction)
 	end
 	if not found then return nil end
 	for quest in pairs(completed) do active[quest] = nil end
-	return D.StationFromQuests(active, completed, found) or 1, found
+	local station = D.StationFromQuests(active, completed, found)
+	return station or 1, found, station ~= nil
 end

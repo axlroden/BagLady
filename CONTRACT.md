@@ -122,7 +122,7 @@ Bus events (who fires them; `origin` is `"local"` or `"sync"`):
 | `SETTING_CHANGED` | `path, value` | Core (`ns.Set`) |
 | `PROFILE_CHANGED` | - | Core |
 | `ROSTER_CHANGED` | - | Core, after the group roster was rebuilt |
-| `STATION_CHANGED` | `station, oldStation` (1-4 or nil) | Core |
+| `STATION_CHANGED` | `station, oldStation` (0-4 or nil) | Core |
 | `PENDING_CHANGED` | `count` (lines waiting for a click) | Core |
 | `RUNNING_CHANGED` | `on` (the service was started / stopped) | Core (`ns.SetRunning`, and a fresh login) |
 | `CUSTOMER_ADDED` | `key, entry, origin` | Customers, once when an entry is created (before `CUSTOMER_CHANGED`) |
@@ -190,7 +190,7 @@ Names, units, group
 | `ns.UnitOnQuest(unit, questID)` | `true` / `false` / `nil` (unknown) |
 | `ns.SpellName(id)`, `ns.SpellIcon(id)` | localized name (nil if missing), icon |
 | `ns.ItemCount({ id, ... })` | total in bags |
-| `ns.MyStation()` | the station you serve (1-4) or nil: `service.station` if 1-4, else from your zone |
+| `ns.MyStation()` | the station you serve (0-4, 0 = the start) or nil: `service.station` if fixed (-1 = the start, 1-4), else from your zone |
 | `ns.UpdateStation()` | re-reads it (Core does this on zone change and in `ns.Apply`) |
 | `ns.AfterCombat(key, fn)` | runs `fn` now, or once when combat ends (latest `fn` per key wins) |
 | `ns.ResetPositions()` | clears both window positions |
@@ -225,9 +225,9 @@ moment later.
 
 Slash commands (`/baglady`, `/bl`), already wired to the module APIs in section 7: no
 argument = `MainWindow.Toggle()`, `options [tab]` = `Options.Toggle(tab)`, `ads` =
-`Ads.SendDue()` + `ns.FlushPending()`, `sync` = `Sync.SyncNow()`, `add <name> [1-4]` =
+`Ads.SendDue()` + `ns.FlushPending()`, `sync` = `Sync.SyncNow()`, `add <name> [start|1-4]` =
 `Customers.Upsert(name, { station = n }, "manual")`, `remove <name>` = `Customers.Remove(key)`,
-`invite` = `Requests.InviteAll()`, `station <1-4|auto>`, `lock`/`unlock`, `profile <name>`,
+`invite` = `Requests.InviteAll()`, `station <start|1-4|auto>`, `lock`/`unlock`, `profile <name>`,
 `resetpos`, `help`. Minimap button: left = `MainWindow.Toggle()`, right = `Options.Toggle()`;
 its tooltip calls `Customers.Count({ status = "waiting" })` and `Ads.Due()`. With
 `openOnLogin` Core calls `MainWindow.Show()`.
@@ -255,7 +255,7 @@ its tooltip calls `Customers.Count({ status = "waiting" })` and `Ads.Due()`. Wit
 | `pos`, `optionsPos` | `nil` | `{ point, relPoint, x, y }` (written directly) |
 | `optionsTab` | `"General"` | options tab shown last |
 | `filter` | `"ALL"` | main window tab: `"ALL"`, `"1"`-`"4"`, `"DONE"` |
-| `service.station` | `0` | 0 = from zone, 1-4 = fixed |
+| `service.station` | `0` | 0 = from zone, -1 = the start, 1-4 = fixed |
 | `service.priceMode` | `"SUMMON"` | `"SUMMON"` (per summon), `"CHAIN"` (once), `"TIP"` (no price) |
 | `service.priceSummon` | `50000` | copper per summon |
 | `service.priceChain` | `150000` | copper for the whole chain |
@@ -326,7 +326,7 @@ Options adds no settings of its own; if a module needs a new setting it must be 
 | Store | Shape | Written by |
 |---|---|---|
 | `session` | `{ started, earned, payments, summons, customers }` | Payments (`started` is set by Core on first load) |
-| `station` | last station (1-4 or nil) | Core |
+| `station` | last station (0-4 or nil) | Core |
 | `adLast` | `{ [channelKey] = ns.Now() of the last ad }` | Ads |
 | `adVariant` | `{ [channelKey] = index of the variant sent last }` | Ads |
 | `running` | the service is started (bool) | Core (`ns.SetRunning`; false after a fresh login) |
@@ -335,7 +335,8 @@ Options adds no settings of its own; if a module needs a new setting it must be 
 
 ## 4. Data (`ns.Data`)
 
-Stations: 1 = end of step 1 (Alliance: The Barrens, Horde: Westfall), 2 = Stonetalon
+Stations: 0 = the start, where step 1 is picked up (Alliance: Westfall, Horde: The Barrens; shown
+as "Start", never as a number), 1 = end of step 1 (Alliance: The Barrens, Horde: Westfall), 2 = Stonetalon
 Mountains, 3 = Loch Modan, 4 = Arathi Highlands (Thoradin's Wall). `D.DONE = 5` is the
 "station" of a finished customer. A customer's `station` is always "the station they need
 to be summoned to next".
@@ -351,20 +352,20 @@ to be summoned to next".
 | `D.STATION[faction][n]` | station table (below) |
 | `D.START[faction]` | where the customer accepts step 1 on their own (same shape, `id = 0`) |
 | `D.Faction(x)` | `"Alliance"` / `"Horde"` from `"A"`, `"horde"`, ...; nil otherwise |
-| `D.Station(n, faction)` | station table for 1-4 (nil otherwise); faction only matters for 1 (nil = Alliance's) |
+| `D.Station(n, faction)` | station table for 0-4 (nil otherwise; 0 = `D.FIRST` = `D.START`); faction only matters for 0 and 1 (nil = Alliance's) |
 | `D.StationName(n, faction)` | short name, `"Done"` for 5 |
 | `D.QuestIDs(faction)` | ordered quest ids (6; without faction 7, both step-1 ids first) |
 | `D.Chain(faction)` | `{ { quest, station }, ... }` - station = where the quest is turned in |
 | `D.StationForQuest(questID, faction)` | station needed by someone holding that quest: 79008/79007 -> 1, 79192 -> 2, 79980 -> 2, 79974 -> 3, 79975 -> 4, 79976 -> 4; nil otherwise |
 | `D.StationFromCompleted(set, faction)` | from `{ [questID] = true }` of completed quests: nothing -> 1, step 1 -> 2, 79192 -> 2, 79980 -> 3, 79974 -> 4, 79975 -> 4, 79976 -> 5 |
 | `D.StationFromQuests(active, completed, faction)` | furthest of both; nil when neither says anything |
-| `D.StationForZone(zoneNameOrMapID, faction)` | 1-4 or nil; Hillsbrad Foothills also counts as 4 |
-| `D.PipStates(station, done)` | `{ "done" | "current" | "pending", x4 }` for `UI.Pips:Set` |
+| `D.StationForZone(zoneNameOrMapID, faction)` | 0-4 or nil (0 only with a faction); Hillsbrad Foothills also counts as 4 |
+| `D.PipStates(station, done)` | `{ "done" | "current" | "pending", x5 }`, pip i = stop i - 1, for `UI.Pips:Set` |
 | `D.ATTUNE` | `{ Horde = "90", Alliance = "95" }` |
 | `D.ATTUNE_STEPS` | `{ [stepId] = { kind = "level"|"accept"|"turnin"|"end", quest } }` (20/30 = step 1 with `quest = false`, 40/50 = 79192, 60/70 = 79980, 80/90 = 79974, 100/110 = 79975, 120/130 = 79976, 140 = end) |
 | `D.AttuneKey(faction, step)` | `"95-50"` |
 | `D.AttuneStep(key)` | `faction, step, info` or nil |
-| `D.StationFromAttune(doneKeys, faction)` | `station, faction` from Attune's done keys (set or array); nil if none belong to the chain |
+| `D.StationFromAttune(doneKeys, faction)` | `station, faction, known` (false = no quest picked up yet) from Attune's done keys (set or array); nil if none belong to the chain |
 
 Station table: `{ id, name, zone, uiMapID, x, y, place, objects = { { name, uiMapID, x, y }, ... },
 objectText, instructions, altZones }`. Station 2 has two objects (Pocket Litter, Mound of
@@ -715,7 +716,7 @@ warlock that made it; the charge reaches the others inside the entry's `money`. 
 | `NextButton(parent)` -> button | the secure "Summon next" button (`UI.Button` with `SecureActionButtonTemplate`, primary); created on the first call, re-parented never - call it once. It rebinds itself to `Customers.Next(ns.MyStation())` after `CUSTOMER_CHANGED`, `CUSTOMER_REMOVED`, `ROSTER_CHANGED`, `STATION_CHANGED` (once per frame, out of combat; after combat otherwise). Caller sets size and position. Also reachable as `/click BagLadySummonNext`. |
 | `Next()` -> entry or nil | who that button would summon |
 | `Shards()` -> number | soul shards in bags |
-| `MyStation()` -> 1-4 or nil | `ns.MyStation()` |
+| `MyStation()` -> 0-4 or nil | `ns.MyStation()` |
 | `CanSummon(entry)` -> `ok, reason` | reasons: `"nogroup"` (not in your group), `"nostation"`, `"noshards"`, `"wrongstation"` (entry.station ~= yours), `"unpaid"` (warning only - still summonable) |
 | `StatusText(entry)` -> `text, color` | row status for the main window: "waiting 3m", "invited", "summoning...", "pending"/"accepted"/"declined" from `C_IncomingSummon`, "at Stonetalon", "done" |
 
@@ -762,7 +763,7 @@ Frame name `BagLadyMain` (`combatLocked = true`, `scale`/`alpha`/`escClose`/`unl
 `scale`/`opacity`/`escClose`/`locked`). Header: your station (and peers from `Sync.PeerAt`),
 `Summon.Shards()` (warning colour at or below `service.lowShards`, red at 0),
 `Payments.Session().earned`. `UI.Tabs` for the `filter` setting
-(All / 1-4 / Done, with counts). `UI.ScrollList` with `SecureActionButtonTemplate` rows:
+(All / start / 1-4 / Done, with counts). `UI.ScrollList` with `SecureActionButtonTemplate` rows:
 class-coloured name, `UI.Pips` (click = `Customers.SetStation(key, i, "manual")`), status
 (`Summon.StatusText`), paid/owed, source; `build` calls `Summon.SetupRow(row)`, `paint` calls
 `Summon.BindRow(row, entry)` only when `not inCombat`. Footer: Start / Stop (`ns.SetRunning`;

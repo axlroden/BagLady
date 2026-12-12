@@ -86,7 +86,7 @@ T.test("source ranking: a weaker source may advance but never move back", functi
 	T.eq(C.SetStation(key, 1, "manual"), true); T.eq(entry.station, 1)
 	T.eq(C.SetStation(key, 3, "addon"), true, "forward is always allowed"); T.eq(entry.station, 3)
 
-	for _, bad in ipairs({ 0, 6, 2.5, "x" }) do T.eq(C.SetStation(key, bad, "manual"), false) end
+	for _, bad in ipairs({ -1, 6, 2.5, "x" }) do T.eq(C.SetStation(key, bad, "manual"), false) end
 	T.eq(C.SetStation("nobody", 2, "manual"), false)
 
 	-- the same rule through Upsert

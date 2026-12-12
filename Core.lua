@@ -52,10 +52,10 @@ ns.defaults = {
 		pos = nil,                -- main window { point, relPoint, x, y }
 		optionsPos = nil,         -- options window { point, relPoint, x, y }
 		optionsTab = "General",   -- options tab shown last
-		filter = "ALL",           -- main window tab: ALL, 1, 2, 3, 4, DONE
+		filter = "ALL",           -- main window tab: ALL, 0 (start), 1, 2, 3, 4, DONE
 		-- Service
 		service = {
-			station = 0,          -- 0 = from the zone you are in, 1-4 = fixed
+			station = 0,          -- 0 = from the zone you are in, -1 = the start, 1-4 = fixed
 			priceMode = "SUMMON", -- SUMMON (per summon), CHAIN (once for all four), TIP (no price)
 			priceSummon = 50000,  -- copper per summon
 			priceChain = 150000,  -- copper for the whole chain
@@ -95,7 +95,7 @@ ns.defaults = {
 				},
 			},
 			reply = "Hi {name}! Sleeping Bag summons: {price} per summon or {chain} for the chain. Inviting you now - {queue} waiting.",
-			invite = "Invite sent, {name}. Accept it and tell me which stop you need (1-4).",
+			invite = "Invite sent, {name}. Accept it and tell me which stop you need (start or 1-4).",
 			queue = "You are number {pos} in the queue, {name}.",
 			incoming = "Summoning you to {zone} now, {name} - accept the summon!",
 			step = "You're at stop {station}, {name}: click the {object}. {instructions} Next stop: {next}.",
@@ -155,7 +155,7 @@ ns.defaults = {
 	char = {
 		running = false,          -- the service is on (Start / Stop); off again after a fresh login
 		session = { started = 0, earned = 0, payments = 0, summons = 0, customers = 0 },
-		station = nil,            -- station this character was at last (1-4)
+		station = nil,            -- station this character was at last (0-4)
 		adLast = {},              -- channel key -> ns.Now() of the last ad sent there
 		adVariant = {},           -- channel key -> index of the variant sent last
 	},
@@ -219,8 +219,8 @@ local function Copper(v) v = tonumber(v); if v and v >= 0 then return floor(v + 
 -- Validators return the cleaned value, or nil to refuse the change.
 local VALIDATE = {
 	scale = Number(0.5, 2), optionsScale = Number(0.5, 2), opacity = Number(0.3, 1), rows = Number(4, 25, true),
-	filter = OneOf("ALL", "1", "2", "3", "4", "DONE"),
-	["service.station"] = Number(0, 4, true),
+	filter = OneOf("ALL", "0", "1", "2", "3", "4", "DONE"),
+	["service.station"] = Number(-1, 4, true),
 	["service.priceMode"] = OneOf("SUMMON", "CHAIN", "TIP"),
 	["service.priceSummon"] = Copper, ["service.priceChain"] = Copper,
 	["service.faction"] = OneOf("MINE", "ANY"),
@@ -618,7 +618,7 @@ ns.SOUL_SHARD = 6265
 
 local myStation
 
--- The station this warlock serves (1-4): the fixed one from the settings,
+-- The station this warlock serves (0 = the start, 1-4): the fixed one from the settings,
 -- else the one for the zone you are in; nil when you are nowhere on the chain.
 function ns.MyStation()
 	return myStation
@@ -628,6 +628,7 @@ local function ReadStation()
 	local fixed = ns.db and ns.db.profile.service.station or 0
 	if fixed >= 1 and fixed <= 4 then return fixed end
 	if not ns.Data then return nil end
+	if fixed == -1 then return ns.Data.FIRST end
 	local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
 	local station = ns.Readable(map) and ns.Data.StationForZone(map, ns.Faction()) or nil
 	if not station then
@@ -787,7 +788,7 @@ function ns.Tokens(entry, extra)
 	local tip = p.service.priceMode == "TIP"
 	local t = {
 		me = ns.FirstName(ns.PlayerName()),
-		station = station or "?",
+		station = station == 0 and info and info.name or station or "?",   -- the start has no number: its name
 		zone = info and info.zone or (GetRealZoneText and GetRealZoneText()) or "?",
 		place = info and info.place or "",
 		object = info and info.objectText or "",
@@ -803,7 +804,7 @@ function ns.Tokens(entry, extra)
 		local to = entry.station and entry.station <= 4 and D and D.Station(entry.station, entry.faction or ns.Faction())
 		t.name = ns.FirstName(entry.name or "")
 		t.fullname = entry.name or ""
-		t.step = entry.station or ""
+		t.step = entry.station == 0 and to and to.name or entry.station or ""
 		t.stepzone = to and to.zone or ""
 		t.pos = C and C.Position and C.Position(entry.key) or ""
 		t.paid = ns.Money(entry.paid or 0)
@@ -830,11 +831,11 @@ local HELP = {
 	"/bl options  - open the settings",
 	"/bl ads  - send the advertising messages that are due",
 	"/bl sync  - sync customers with your other warlocks now",
-	"/bl add [name] [1-4]  - add a customer (no name: your target)",
+	"/bl add [name] [start|1-4]  - add a customer (no name: your target)",
 	"/bl addgroup  - add everyone in your group who is not on the list",
 	"/bl remove <name>  - remove a customer",
 	"/bl invite  - invite everyone who is waiting",
-	"/bl station <1-4|auto>  - set the stop you serve",
+	"/bl station <start|1-4|auto>  - set the stop you serve",
 	"/bl lock | unlock  - lock or unlock the window position",
 	"/bl profile <name>  - switch to (or create) a profile",
 	"/bl resetpos  - put the windows back in their default spots",
@@ -851,6 +852,16 @@ ns.Call = Call
 local function Need(found, what)
 	if not found then ns.Print(what .. " is not available.") end
 	return found
+end
+
+-- "Bob Builder 3" -> "Bob Builder", 3; "Bob Builder start" -> "Bob Builder", 0;
+-- without a stop the whole text is the name.
+function ns.NameAndStop(text)
+	text = Trim(text)
+	local name, stop = text:match("^(.-)%s*([1-4])$")
+	if name then return name, tonumber(stop) end
+	if text:lower():find("%S%s+start$") then return Trim(text:sub(1, -6)), 0 end
+	return text
 end
 
 function BL:SlashCmd(input)
@@ -873,12 +884,11 @@ function BL:SlashCmd(input)
 	elseif cmd == "sync" then
 		if Need(Call("Sync", "SyncNow"), "Sync") then ns.Print("syncing with your other warlocks.") end
 	elseif cmd == "add" then
-		local name, station = rest:match("^(.-)%s*([1-4])$")
-		if not name then name, station = rest, nil end
+		local name, station = ns.NameAndStop(rest)
 		if name == "" then
-			Need(Call("Requests", "AddUnit", "target", tonumber(station)), "Adding customers")
+			Need(Call("Requests", "AddUnit", "target", station), "Adding customers")
 		else
-			Need(Call("Requests", "Add", name, tonumber(station)), "Adding customers")
+			Need(Call("Requests", "Add", name, station), "Adding customers")
 		end
 	elseif cmd == "addgroup" then
 		Need(Call("Requests", "AddGroup"), "Adding customers")
@@ -887,12 +897,13 @@ function BL:SlashCmd(input)
 	elseif cmd == "invite" then
 		Need(Call("Requests", "InviteAll"), "Inviting")
 	elseif cmd == "station" then
-		local n = rest:lower() == "auto" and 0 or tonumber(rest)
+		local word = rest:lower()
+		local n = word == "auto" and 0 or word == "start" and -1 or tonumber(rest)
 		if n and ns.Set("service.station", n) then
 			local s = ns.MyStation()
-			ns.Print("station: " .. (s and (s .. " - " .. ns.Data.Station(s, ns.Faction()).zone) or "none (not in a chain zone)"))
+			ns.Print("station: " .. (s and ((s == 0 and "start" or s) .. " - " .. ns.Data.Station(s, ns.Faction()).zone) or "none (not in a chain zone)"))
 		else
-			ns.Print("use /bl station 1-4 or /bl station auto.")
+			ns.Print("use /bl station start, /bl station 1-4 or /bl station auto.")
 		end
 	elseif cmd == "unlock" or cmd == "lock" then
 		ns.Set("locked", cmd == "lock")
@@ -971,7 +982,7 @@ function BL:OnInitialize()
 				tt:AddLine(ns.Running() and "|cff59f0dcService running|r" or "|cff9ba7c8Service stopped (press Start in the window)|r")
 				local station = ns.MyStation()
 				local info = station and ns.Data and ns.Data.Station(station, ns.Faction())
-				tt:AddLine("|cff9ba7c8Station: " .. (info and (station .. " - " .. info.zone) or "none") .. "|r")
+				tt:AddLine("|cff9ba7c8Station: " .. (info and ((station == 0 and "start" or station) .. " - " .. info.zone) or "none") .. "|r")
 				local found, waiting = Call("Customers", "Count", { status = "waiting" })
 				if found then tt:AddLine("|cff9ba7c8Waiting: " .. (waiting or 0) .. "|r") end
 				local hasAds, due = Call("Ads", "Due")

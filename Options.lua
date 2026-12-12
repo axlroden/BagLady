@@ -246,7 +246,7 @@ local PRICE_MODES = { { "SUMMON", "Per summon" }, { "CHAIN", "Once for the whole
 local FACTIONS = { { "MINE", "Only my faction" }, { "ANY", "Both factions" } }
 
 local function StationChoices()
-	local list = { { 0, "Auto (the zone you are in)" } }
+	local list = { { 0, "Auto (the zone you are in)" }, { -1, "Start - " .. ns.Data.Station(0, ns.Faction()).zone } }
 	for n = 1, ns.Data.STATIONS do
 		list[#list + 1] = { n, format("%d - %s", n, ns.Data.Station(n, ns.Faction()).zone) }
 	end
@@ -261,7 +261,7 @@ local function BuildService()
 	p:Dynamic(function()
 		local station = ns.MyStation()
 		local info = station and ns.Data.Station(station, ns.Faction())
-		now:SetText(info and format("Right now: stop %d - %s, %s. Customers click the %s.", station, info.zone, info.place, info.objectText)
+		now:SetText(info and format("Right now: %s - %s, %s. Customers click the %s.", ns.Data.StopLabel(station):lower(), info.zone, info.place, info.objectText)
 			or "Right now: none - you are not in a chain zone. Pick a fixed stop or travel to one.")
 	end)
 
@@ -764,7 +764,7 @@ local function BuildCustomers()
 			UI.SetRGB(row.name, ns.ClassColor(h.class))
 			row.at:SetText(When(h.at))
 			row.paid:SetText(ns.MoneyColored(h.paid or 0))
-			row.done:SetText(format("%d of %d stops", DoneCount(h.done), ns.Data.STATIONS))
+			row.done:SetText(format("%d of %d stops", DoneCount(h.done), ns.Data.STATIONS + (h.done and h.done[0] and 1 or 0)))
 			row.reason:SetText(h.reason or "")
 		end)
 	end
