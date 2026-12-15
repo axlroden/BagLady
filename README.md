@@ -247,6 +247,8 @@ Combat and taint
 Menus and windows
 - [ ] The "..." menu opens, and its *Whisper* submenu lists the messages (`MenuUtil` submenus).
 - [ ] Dropdowns on the settings pages open and select.
+- [ ] Dragging the opacity or visible rows slider: the thumb follows the mouse smoothly, the window
+      follows a moment later and ends on the value where the mouse was released.
 - [ ] Minimap button: left = window, right = settings.
 
 Trades and payments

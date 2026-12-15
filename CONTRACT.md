@@ -107,11 +107,14 @@ values; booleans are coerced). Setting a message template strips line breaks. `n
 
 ```lua
 ns.On("CHAT_MSG_WHISPER", function(text, sender, ...) end)   -- game events; args without the event name
+ns.OnUnit("UNIT_SPELLCAST_START", "player", function(unit, ...) end)   -- a unit event for one unit only
 ns.Listen("CUSTOMER_CHANGED", function(key, entry, origin) end)
 ns.Fire("CUSTOMER_CHANGED", key, entry, "local")
 ```
 
-`ns.On` may be called at file load. A failing bus listener is reported to the error handler
+`ns.On` and `ns.OnUnit` may be called at file load. `ns.OnUnit` registers with the client's
+`RegisterUnitEvent`, so the handler is not woken for other units (nameplates, party, target);
+use it for every `UNIT_*` event about one unit. A failing bus listener is reported to the error handler
 and does not stop the others. Core already listens to `GROUP_ROSTER_UPDATE`,
 `PLAYER_ENTERING_WORLD`, `ZONE_CHANGED_NEW_AREA`.
 
@@ -443,7 +446,9 @@ still the caller's job to guard: `if InCombatLockdown() then ns.Print(...) retur
 value box (e.g. `function(v) return v .. "%" end`); typed text is parsed by stripping
 everything but digits, `.` and `-`. `live = false` calls `set` only when the mouse is
 released - **use it for the scale sliders**, since the track moves under the cursor when the
-window rescales. Height 22. Methods: `s:Refresh()`, `s:SetRange(min, max, step)`,
+window rescales. A live slider being dragged calls `set` at most every 0.1 s and once more on
+release (each `set` saves a setting and repaints every window); the thumb and value box follow
+the cursor every frame. Height 22. Methods: `s:Refresh()`, `s:SetRange(min, max, step)`,
 `s:SetDisabled(bool)`. Fields: `s.track`, `s.box`, `s.thumb`. Mouse wheel steps by `step`.
 
 ### UI.Tabs(parent, tabs, onSelect, o) -> strip
@@ -724,13 +729,14 @@ Row clicks: **left** = Ritual of Summoning on the customer (`type1 = "spell"`, `
 = target them, **middle** = `Customers.Remove(key)`, **shift + left** = whisper
 `messages.step` again (no cast). The secure action runs on the press or on the release
 depending on the client's cast-on-key-down setting, so `PostClick` notes a left click on both;
-remove and the step whisper act on the release. On `UNIT_SPELLCAST_SUCCEEDED` (player, spell 698, readable
+remove and the step whisper act on the release. On `UNIT_SPELLCAST_SUCCEEDED` (player only, via `ns.OnUnit`; spell 698, readable
 args) for the clicked/targeted customer: `SetStatus(key, "summoning")`, fire `SUMMON_STARTED`,
 whisper `messages.incoming`, announce `messages.clickers`. When the customer arrives (the
 summon was accepted / they are in range at your station) and `quests.summonAdvance` is on:
 `Customers.MarkDelivered(key, station)`, whisper `messages.step` (or `messages.finished`
 after station 4). A second "succeeded" for the same customer within a few seconds is the same
-Ritual and is ignored. Fires `SHARDS_CHANGED` on `BAG_UPDATE` when the count changes, prints one
+Ritual and is ignored. Counts the shards once on the frame after a burst of `BAG_UPDATE` (one per bag), fires
+`SHARDS_CHANGED` when the count changed, prints one
 line when it drops to `service.lowShards` or below, and warns (`ns.Alert("warn")`) when it reaches 0.
 
 ### 7.7 Ads (`ns.modules.Ads`) - Ads.lua
@@ -773,7 +779,7 @@ click = `Ads.SendDue()` + `ns.FlushPending()`), `Summon.NextButton(win)`, Invite
 the subtitle); the four buttons stay. Refreshes on
 `CUSTOMER_CHANGED`, `CUSTOMER_REMOVED`, `ROSTER_CHANGED`, `STATION_CHANGED`, `PAYMENT`,
 `ADS_DUE`, `PENDING_CHANGED`, `SHARDS_CHANGED`, `PEERS_CHANGED`, `RUNNING_CHANGED` (coalesced to one refresh per
-frame) and once a second while shown (wait times).
+frame) and once a second while shown, when only each row's status and wait cells are repainted.
 
 ### 7.9 Options (`ns.modules.Options`) - Options.lua
 
@@ -817,7 +823,8 @@ Assertions: `T.eq(got, want, msg)` (deep), `T.ok(v, msg)`, `T.no(v, msg)`, `T.ne
 `T.raises(fn)`. A test also fails when the error handler was called during it. Steering the
 stub: `WoW.state` (`combat`, `inGroup`, `inRaid`, `inInstance`, `zone`, `mapID`,
 `units[unit] = { name, surname, class, faction, level }`, `channels`, `items[id]`,
-`unitQuests[unit] = { [questID] = true }`, `money`), `WoW.SetCombat(bool)`, `WoW.Fire(event, ...)`,
+`unitQuests[unit] = { [questID] = true }`, `money`), `WoW.SetCombat(bool)`, `WoW.Fire(event, ...)` (returns
+how many frames it woke; a `RegisterUnitEvent` frame only when the first argument is its unit),
 `WoW.Advance(seconds)` (timers and OnUpdate), `WoW.sent` (chat lines: `{ msg, chatType, target }`),
 `WoW.addonMessages`, `WoW.printed`, `WoW.invited`, `WoW.SECRET` (a value that errors when
 used), `frame:Click(button, down)` and `frame:Run("OnEvent", ...)` on stub frames. The stub's
