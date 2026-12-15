@@ -26,6 +26,15 @@ function M.Keywords()
 	return ns.SplitList(ns.Get("requests.keywords"), true)
 end
 
+-- The same list for Classify, which runs for every chat line heard: the parse
+-- is kept until the setting changes. Read only.
+local keywordText, keywordList
+local function KeywordList()
+	local text = ns.Get("requests.keywords")
+	if not keywordList or text ~= keywordText then keywordText, keywordList = text, M.Keywords() end
+	return keywordList
+end
+
 -- The station in a message that is nothing but a number: "3", "step 3", "#3";
 -- "start" is station 0.
 local function StepOnly(msg)
@@ -72,7 +81,7 @@ function M.Classify(text)
 	local msg = ns.Trim(text):lower()
 	if msg == "" then return nil end
 	local exact, numbers = ns.Get("requests.exact"), ns.Get("requests.stepNumbers")
-	local keywords = M.Keywords()
+	local keywords = KeywordList()
 	for _, kw in ipairs(keywords) do
 		if msg == "-" .. kw then return "leave" end
 	end
@@ -256,6 +265,12 @@ end
 function M.Handle(sender, text, channel)
 	if not ns.Readable(sender, text, channel) then return nil end
 	if type(sender) ~= "string" or type(text) ~= "string" then return nil end
+	-- Say, yell and channel lines come many a second in a city: unless they
+	-- are served, they are dropped before any name work. A whisper goes on,
+	-- since it marks its sender as contacted even while stopped.
+	if channel ~= "WHISPER" and not (ns.Running() and ns.Get("requests.enabled") and ns.Get("requests.listen." .. channel)) then
+		return nil
+	end
 	local name = ns.FullName(sender)
 	if not name or ns.IsMe(name) then return nil end
 	local key = ns.NameKey(name)
@@ -520,8 +535,10 @@ function M.SweepGroup()
 	Sweep()
 end
 
+-- Every addon in the group talks on this event; other prefixes leave at once.
 ns.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
-	if not ns.Readable(prefix, sender) or prefix ~= HI_PREFIX or type(sender) ~= "string" then return end
+	if ns.issecret(prefix) or prefix ~= HI_PREFIX then return end
+	if not ns.Readable(sender) or type(sender) ~= "string" then return end
 	local name = ns.FullName(sender) or sender
 	if ns.IsMe(name) then return end
 	local key = ns.NameKey(name)

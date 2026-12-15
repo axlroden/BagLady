@@ -552,6 +552,10 @@ end
 --       live (default true; false = set() only when the mouse is released,
 --       which a scale slider needs because the track moves under the cursor),
 --       boxWidth }
+-- A live slider being dragged calls set() at most once every LIVE_EVERY
+-- seconds and once more on release: a setting change repaints every window,
+-- too much to do every frame. The thumb and box follow the cursor every frame.
+local LIVE_EVERY = 0.1
 function UI.Slider(parent, width, o)
 	local BOX_W, RAIL_H, THUMB = o.boxWidth or 54, 4, 14
 	local trackW = max(20, width - BOX_W - 10)
@@ -628,12 +632,14 @@ function UI.Slider(parent, width, o)
 		local frac = min(1, max(0, (cx - left) / trackW))
 		local v = Clamp(s.min + frac * (s.max - s.min))
 		if v == nil then return end
-		if o.live == false then
+		if v ~= s.preview then
 			s.preview = v
-		elseif v ~= Value() then
+			Show(v)
+		end
+		if o.live ~= false and GetTime() - s.setAt >= LIVE_EVERY and v ~= Value() then
+			s.setAt = GetTime()
 			o.set(v)
 		end
-		Show(v)
 	end
 	local function EndDrag()
 		if not s.dragging then return end
@@ -644,15 +650,16 @@ function UI.Slider(parent, width, o)
 		if v ~= nil and v ~= Value() then o.set(v) end
 		s:Refresh()
 	end
+	local function Drag()
+		if not IsMouseButtonDown("LeftButton") then return EndDrag() end
+		FromCursor()
+	end
 	track:SetScript("OnMouseDown", function()
 		if s.disabled then return end
 		box:ClearFocus()
-		s.dragging = true
+		s.dragging, s.setAt = true, -math.huge
 		FromCursor()
-		track:SetScript("OnUpdate", function()
-			if not IsMouseButtonDown("LeftButton") then return EndDrag() end
-			FromCursor()
-		end)
+		track:SetScript("OnUpdate", Drag)
 	end)
 	track:SetScript("OnMouseUp", EndDrag)
 	track:SetScript("OnHide", EndDrag)

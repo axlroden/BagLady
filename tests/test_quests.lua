@@ -204,6 +204,18 @@ T.test("NaowhQuests messages move the sender's station", function()
 	T.eq(entry.station, 1)
 end)
 
+-- The ask: no FPS drops from unthrottled handlers. In a raid other addons send
+-- many addon messages a second; Bag Lady's handlers leave on the prefix alone.
+T.test("other addons' messages leave on the prefix", function()
+	Setup({ naowh = true, attune = true })
+	local reads, Readable = 0, ns.Readable
+	ns.Readable = function(...) reads = reads + 1; return Readable(...) end
+	WoW.Fire("CHAT_MSG_ADDON", "BigWigs", "V^1^390", "RAID", "Bob-Builder")
+	WoW.Fire("CHAT_MSG_ADDON", "D5", "Bob-Builder\t1\tH", "RAID", "Bob-Builder")
+	ns.Readable = Readable
+	T.eq(reads, 0)
+end)
+
 T.test("a customer joining the party is asked for their quests once", function()
 	Setup({})
 	T.eq(#Sent("NaowhQuests"), 0, "switched off: no question")

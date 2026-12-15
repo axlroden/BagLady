@@ -47,6 +47,17 @@ local function Variants(set)
 	return list
 end
 
+-- Whether a variant set holds a message. Wait asks it for every channel each
+-- second, so it builds no list.
+local function HasVariant(set)
+	local texts = ns.Get("messages.ads." .. tostring(set))
+	if type(texts) ~= "table" then return false end
+	for i = 1, #texts do
+		if type(texts[i]) == "string" and texts[i]:find("%S") then return true end
+	end
+	return false
+end
+
 -- The variant a channel sends next: random, but not the one it sent last
 -- when there is a choice. Stays the same until it was sent, so the preview
 -- shows what the click will send.
@@ -88,7 +99,7 @@ local function Wait(ch)
 	if not ns.Get("ads.enabled") then return nil end
 	local cfg = Config(ch.key)
 	if not cfg or not cfg.enabled then return nil end
-	if #Variants(cfg.set or "A") == 0 then return nil end
+	if not HasVariant(cfg.set or "A") then return nil end
 	local _, reachable = Target(ch, cfg)
 	if not reachable then return nil end
 	local last = ns.db.char.adLast[ch.key]

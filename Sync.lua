@@ -52,13 +52,24 @@ local function Muted()
 end
 
 -- The names in sync.peers as { name key = name } (without yourself, so the
--- same list can be pasted on every character).
+-- same list can be pasted on every character). It is read for every sync
+-- message and every second the window is open, so the parse is kept until
+-- the setting or my name changes. Read only: a caller that changes the set
+-- takes ListedCopy().
+local cached, cachedText, cachedMe
 local function Listed()
-	local set, me = {}, ns.PlayerKey()
-	for _, name in ipairs(ns.SplitList(ns.Get("sync.peers"))) do
+	local text, me = ns.Get("sync.peers"), ns.PlayerKey()
+	if cached and text == cachedText and me == cachedMe then return cached end
+	cached, cachedText, cachedMe = {}, text, me
+	for _, name in ipairs(ns.SplitList(text)) do
 		local key = ns.NameKey(name)
-		if key ~= "" and key ~= me then set[key] = ns.DisplayName(name) end
+		if key ~= "" and key ~= me then cached[key] = ns.DisplayName(name) end
 	end
+	return cached
+end
+local function ListedCopy()
+	local set = {}
+	for key, name in pairs(Listed()) do set[key] = name end
 	return set
 end
 
@@ -190,7 +201,7 @@ end
 -- the ones that answer get a full sync, and send theirs.
 function M.SyncNow()
 	if not Enabled() then return 0 end
-	local sent, targets = 0, Listed()
+	local sent, targets = 0, ListedCopy()
 	if Phrase() ~= "" then
 		for key, rec in pairs(ns.db.global.peers) do
 			if rec.keyed and not targets[key] and key ~= ns.PlayerKey() then targets[key] = rec.name or key end
@@ -491,23 +502,23 @@ function M.AddPeer(name)
 	name = ns.DisplayName(name:gsub(",", " "))
 	local key = ns.NameKey(name)
 	if key == "" or key == ns.PlayerKey() then return false end
-	local listed = Listed()
-	if listed[key] then return false end
-	listed[key] = name
-	return WritePeers(listed)
+	local list = ListedCopy()
+	if list[key] then return false end
+	list[key] = name
+	return WritePeers(list)
 end
 
 -- Takes a character off the peer list and forgets what was known about it.
 function M.RemovePeer(name)
 	if not ns.Readable(name) or type(name) ~= "string" then return false end
 	local key = ns.NameKey(name)
-	local listed = Listed()
-	if not listed[key] then return false end
-	listed[key] = nil
+	local list = ListedCopy()
+	if not list[key] then return false end
+	list[key] = nil
 	local g = ns.db.global
 	g.peers[key], g.lastSync[key] = nil, nil
 	heard[key], address[key], authed[key], proofAt[key] = nil, nil, nil, nil
-	return WritePeers(listed)
+	return WritePeers(list)
 end
 
 --==========================================================================
