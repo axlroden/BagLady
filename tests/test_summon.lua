@@ -63,6 +63,12 @@ local function Cast(start)
 	WoW.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-1", 698)
 end
 
+-- The bags change: the shards are counted on the next frame.
+local function Bags()
+	WoW.Fire("BAG_UPDATE", 0)
+	WoW.Advance(0.1)
+end
+
 T.test("BindRow: a group member is bound by unit token", function()
 	Reset()
 	local entry = Customer("Bob Builder", 2, "party1")
@@ -364,23 +370,51 @@ T.test("soul shards", function()
 	local counts = {}
 	ns.Listen("SHARDS_CHANGED", function(n) counts[#counts + 1] = n end)
 	T.eq(M.Shards(), 5)
-	WoW.Fire("BAG_UPDATE", 0)
+	Bags()
 	T.eq(#counts, 0, "unchanged: no event")
 	S.items[6265] = 2
-	WoW.Fire("BAG_UPDATE", 0)
+	Bags()
 	T.eq(counts, { 2 })
 	T.ok(WoW.printed[#WoW.printed]:find("only 2 soul shards left", 1, true))
 	WoW.lastSound = nil
 	S.items[6265] = 0
-	WoW.Fire("BAG_UPDATE", 0)
+	Bags()
 	T.eq(counts, { 2, 0 })
 	T.eq(WoW.lastSound, SOUNDKIT.RAID_WARNING)
 	T.ok(WoW.printed[#WoW.printed]:find("out of soul shards", 1, true))
 	S.items[6265] = 3
 	WoW.lastSound = nil
-	WoW.Fire("BAG_UPDATE", 0)
+	Bags()
 	T.eq(counts, { 2, 0, 3 })
 	T.eq(WoW.lastSound, nil)
+end)
+
+-- The ask: no FPS drops from unthrottled handlers such as BAG_UPDATE bursts.
+-- Looting or sorting fires BAG_UPDATE once per bag in the same frame.
+T.test("a burst of BAG_UPDATE counts the shards once, on the next frame", function()
+	Reset()
+	local counts, reads = {}, 0
+	ns.Listen("SHARDS_CHANGED", function(n) counts[#counts + 1] = n end)
+	local GetCount = C_Item.GetItemCount
+	C_Item.GetItemCount = function(id) reads = reads + 1; return GetCount(id) end
+	S.items[6265] = 4
+	for bag = 0, 4 do WoW.Fire("BAG_UPDATE", bag) end
+	local inBurst = reads
+	WoW.Advance(0.1)
+	C_Item.GetItemCount = GetCount
+	T.eq(inBurst, 0, "nothing read inside the burst")
+	T.eq(reads, 1)
+	T.eq(counts, { 4 })
+end)
+
+-- The ask: no FPS drops from unthrottled handlers. Spell casts fire for every
+-- nameplate, party and target unit; the Ritual handlers only want the player.
+T.test("spell casts of other units do not wake the addon", function()
+	Reset()
+	T.eq(WoW.Fire("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", "cast-1", 698), 0)
+	T.eq(WoW.Fire("UNIT_SPELLCAST_START", "party1", "cast-1", 698), 0)
+	T.eq(WoW.Fire("UNIT_SPELLCAST_INTERRUPTED", "target", "cast-1", 698), 0)
+	T.eq(WoW.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-1", 1), 1)
 end)
 
 T.test("cast on key down: the press already names the customer", function()
@@ -414,20 +448,20 @@ T.test("the low-shard line follows service.lowShards", function()
 	Reset()
 	ns.Set("service.lowShards", 4)
 	S.items[6265] = 4
-	WoW.Fire("BAG_UPDATE", 0)
+	Bags()
 	T.ok(WoW.printed[#WoW.printed]:find("only 4 soul shards left", 1, true))
 	WoW.printed = {}
 	S.items[6265] = 3
-	WoW.Fire("BAG_UPDATE", 0)
+	Bags()
 	T.eq(#WoW.printed, 0, "said once when the line is crossed")
 	ns.Set("service.lowShards", 0)
 	S.items[6265] = 5
-	WoW.Fire("BAG_UPDATE", 0)
+	Bags()
 	S.items[6265] = 1
-	WoW.Fire("BAG_UPDATE", 0)
+	Bags()
 	T.eq(#WoW.printed, 0, "0 = no low warning")
 	S.items[6265] = 0
-	WoW.Fire("BAG_UPDATE", 0)
+	Bags()
 	T.ok(WoW.printed[#WoW.printed]:find("out of soul shards", 1, true))
 	ns.Set("service.lowShards", 3)
 end)

@@ -33,7 +33,8 @@ local function RitualName() return ns.SpellName(ns.RITUAL_OF_SUMMONING) or "Ritu
 function M.MyStation() return ns.MyStation() end
 
 -- Soul shards in the bags.
-function M.Shards() return ns.ItemCount({ ns.SOUL_SHARD }) end
+local SHARD_IDS = { ns.SOUL_SHARD }
+function M.Shards() return ns.ItemCount(SHARD_IDS) end
 
 -- The customer the "Summon next" button is for.
 function M.Next()
@@ -236,19 +237,19 @@ local function CastTarget()
 	return entry and entry.key or nil, name
 end
 
-ns.On("UNIT_SPELLCAST_START", function(unit, _, spellID)
+ns.OnUnit("UNIT_SPELLCAST_START", "player", function(unit, _, spellID)
 	if not ns.Readable(unit, spellID) or unit ~= "player" or not IsRitual(spellID) then return end
 	local key, name = CastTarget()
 	casting = name and { key = key, name = name, at = GetTime() } or nil
 end)
 
-ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit, _, spellID)
+ns.OnUnit("UNIT_SPELLCAST_INTERRUPTED", "player", function(unit, _, spellID)
 	if not ns.Readable(unit, spellID) or unit ~= "player" or not IsRitual(spellID) then return end
 	casting, clicked = nil, nil
 end)
 
 -- The Ritual went off: the customer is being summoned.
-ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
+ns.OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", function(unit, _, spellID)
 	if not ns.Readable(unit, spellID) or unit ~= "player" or not IsRitual(spellID) then return end
 	local key, name
 	if casting and GetTime() - casting.at <= CAST_WINDOW then
@@ -370,7 +371,18 @@ local function CountShards()
 		ns.Print(format("only %d soul shard%s left.", count, count == 1 and "" or "s"))
 	end
 end
-ns.On("BAG_UPDATE", CountShards)
+-- BAG_UPDATE fires once per bag, often many times in one frame (looting,
+-- sorting, a vendor): the shards are counted once, on the next frame.
+local countQueued = false
+local function CountQueued()
+	countQueued = false
+	CountShards()
+end
+ns.On("BAG_UPDATE", function()
+	if countQueued then return end
+	countQueued = true
+	C_Timer.After(0, CountQueued)
+end)
 
 function M:Enable()
 	CountShards()

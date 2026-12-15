@@ -314,6 +314,35 @@ function BL:Dispatch(event, ...)
 	for _, fn in ipairs(handlers[event]) do fn(...) end
 end
 
+-- ns.OnUnit("UNIT_SPELLCAST_START", "player", fn): a unit event for one unit.
+-- The client filters RegisterUnitEvent registrations, so the addon is not
+-- woken for the same event on every nameplate, party and target unit.
+local unitFrames = {}
+local function UnitDispatch(frame, event, ...)
+	local list = frame.handlers[event]
+	for i = 1, #list do list[i](...) end
+end
+local function RegisterUnit(frame, event)
+	-- Without RegisterUnitEvent the event arrives for every unit; handlers
+	-- still check the unit themselves.
+	if frame.RegisterUnitEvent then frame:RegisterUnitEvent(event, frame.unit)
+	else frame:RegisterEvent(event) end
+end
+function ns.OnUnit(event, unit, fn)
+	local frame = unitFrames[unit]
+	if not frame then
+		frame = CreateFrame("Frame")
+		frame.unit, frame.handlers = unit, {}
+		frame:SetScript("OnEvent", UnitDispatch)
+		unitFrames[unit] = frame
+	end
+	if not frame.handlers[event] then
+		frame.handlers[event] = {}
+		if BL.registered then RegisterUnit(frame, event) end
+	end
+	tinsert(frame.handlers[event], fn)
+end
+
 -- Callback bus between modules: ns.Listen("CUSTOMER_CHANGED", fn) and
 -- ns.Fire("CUSTOMER_CHANGED", key, entry, origin). An error in one listener
 -- is reported and doesn't stop the others.
@@ -999,6 +1028,9 @@ end
 function BL:OnEnable()
 	self.registered = true
 	for event in pairs(handlers) do self:RegisterEvent(event, "Dispatch") end
+	for _, frame in pairs(unitFrames) do
+		for event in pairs(frame.handlers) do RegisterUnit(frame, event) end
+	end
 	for _, m in ipairs(ns.moduleList) do if m.Enable then m:Enable() end end
 	ns.Apply()
 	if ns.db.profile.loginMessage then

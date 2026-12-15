@@ -214,6 +214,15 @@ function Frame:RegisterEvent(event)
 	events[event][self] = true
 	return true
 end
+-- RegisterUnitEvent(event, unit1, unit2): the client delivers the event only
+-- when its first argument is one of those units.
+function Frame:RegisterUnitEvent(event, ...)
+	local units = {}
+	for i = 1, select("#", ...) do units[select(i, ...)] = true end
+	events[event] = events[event] or {}
+	events[event][self] = units
+	return true
+end
 function Frame:UnregisterEvent(event) if events[event] then events[event][self] = nil end end
 function Frame:UnregisterAllEvents() for _, set in pairs(events) do set[self] = nil end end
 function Frame:IsEventRegistered(event) return events[event] and events[event][self] or false end
@@ -246,13 +255,18 @@ UISpecialFrames = {}
 SlashCmdList = {}
 hash_SlashCmdList = {}
 
--- Sends a game event to every frame registered for it.
+-- Sends a game event to every frame registered for it (a unit registration
+-- only when the first argument is its unit) and returns how many it woke.
 function WoW.Fire(event, ...)
 	local set = events[event]
-	if not set then return end
+	if not set then return 0 end
+	local unit = ...
 	local list = {}
-	for frame in pairs(set) do list[#list + 1] = frame end
+	for frame, units in pairs(set) do
+		if units == true or units[unit] then list[#list + 1] = frame end
+	end
 	for _, frame in ipairs(list) do frame:Run("OnEvent", event, ...) end
+	return #list
 end
 
 function WoW.SetCombat(on)
