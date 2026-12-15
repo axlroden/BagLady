@@ -491,6 +491,25 @@ T.test("SyncNow, AddPeer and RemovePeer", function()
 	T.eq(Sync.Peers(), {})
 end)
 
+-- The ask: no table and string garbage in hot paths. The peer list is read for
+-- every sync message and every second the customer window is open.
+T.test("the peer list is parsed once until the setting changes", function()
+	Setup(false)
+	local parses, SplitList = 0, ns.SplitList
+	ns.SplitList = function(text, ...)
+		if text == "Lock Two, Lock Three" then parses = parses + 1 end
+		return SplitList(text, ...)
+	end
+	ns.Set("sync.peers", "Lock Two, Lock Three")
+	for _ = 1, 10 do Sync.Peers() end
+	T.eq(Sync.IsPeer("Lock Three"), true)
+	ns.SplitList = SplitList
+	T.eq(parses, 1)
+	ns.Set("sync.peers", "Lock Two")
+	T.eq(Sync.IsPeer("Lock Three"), false, "an edit applies at once")
+	T.eq(#Sync.Peers(), 1)
+end)
+
 T.test("a wipe is passed on as a full list with its tombstones", function()
 	Setup(true)
 	C.Upsert("Bob Builder", {}, "whisper")

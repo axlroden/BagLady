@@ -453,8 +453,10 @@ ns.On("UNIT_QUEST_LOG_CHANGED", function(unit)
 	end)
 end)
 
+-- Every addon in the group talks on this event; other prefixes leave at once.
 ns.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
-	if not ns.Readable(prefix, msg, channel, sender) or not ns.db then return end
+	if ns.issecret(prefix) or (prefix ~= NAOWH_PREFIX and prefix ~= ATTUNE_PREFIX) then return end
+	if not ns.Readable(msg, channel, sender) or not ns.db then return end
 	if type(msg) ~= "string" or type(sender) ~= "string" then return end
 	if prefix == NAOWH_PREFIX then
 		OnNaowh(msg, channel, sender)

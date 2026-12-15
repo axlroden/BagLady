@@ -128,6 +128,23 @@ T.test("chat events reach Handle; unlistened channels and secrets are dropped", 
 	T.no(R.Handle("Pytte-Soulreaper", "bag", "WHISPER"), "never yourself")
 end)
 
+-- The ask: no FPS drops from unthrottled handlers. Say, yell and the city
+-- channels pass many lines a second; the ones not served cost no name work.
+T.test("an unheard chat line is dropped before any name work", function()
+	Reset()
+	local lookups, FullName = 0, ns.FullName
+	ns.FullName = function(...) lookups = lookups + 1; return FullName(...) end
+	WoW.Fire("CHAT_MSG_CHANNEL", "summon", "Sam-Sayer", "", "2. Trade - City", "Sam-Sayer", "", 2, 2, "Trade - City")
+	WoW.Fire("CHAT_MSG_YELL", "summon", "Sam-Sayer")
+	ns.Set("requests.listen.SAY", true)
+	ns.Set("requests.enabled", false)
+	WoW.Fire("CHAT_MSG_SAY", "summon", "Sam-Sayer")
+	ns.FullName = FullName
+	ns.Set("requests.listen.SAY", false)
+	T.eq(lookups, 0)
+	T.no(C.Get("sam sayer"))
+end)
+
 T.test("quests.whisper off: the number is not taken", function()
 	Reset()
 	ns.Set("quests.whisper", false)
