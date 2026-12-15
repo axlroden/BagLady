@@ -1,5 +1,19 @@
 # Bag Lady
 
+## 0.4.1
+
+- **Smoother frame rate.** Bag Lady does less work in the moments that used to cost frames:
+  - Ritual of Summoning tracking listens to your own casts only, not to every cast of nameplates
+    and raid members.
+  - Looting or sorting your bags counts soul shards once, not once per bag.
+  - Dragging a slider in the options applies the setting up to ten times a second instead of
+    every frame; the slider itself still follows the mouse.
+  - With the customer window open, the once-a-second update redraws only the wait times and
+    statuses.
+  - Chat Bag Lady doesn't listen to (trade, say, yell) and other addons' messages are passed over
+    before any work.
+- Nothing you see or set changes.
+
 ## 0.4.0
 
 - **The start is a stop now:** The Barrens for Horde, Westfall for Alliance, where customers pick up
