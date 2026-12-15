@@ -97,19 +97,21 @@ T.test("a live slider drag sets at most ten times a second and ends on the curso
 		set = function(v) value = v; sets = sets + 1 end })
 	WoW.state.cursorX, WoW.state.mouseDown = 0, true
 	s.track:Run("OnMouseDown")
-	T.eq(value, 0); T.eq(sets, 1, "the press applies at once")
+	local pressed, pressSets = value, sets
 	for frame = 1, 60 do                       -- one second at 60 frames a second
 		WoW.state.cursorX = frame * 2
 		WoW.Advance(1 / 60)
 	end
-	T.eq(s.box:GetText(), "120")
-	T.ok(sets <= 11, "set " .. sets .. " times in one second")
+	local shown, dragSets = s.box:GetText(), sets
 	WoW.Advance(0.2)                           -- held still: the last value lands
-	T.eq(value, 120)
-	local held = sets
+	local held, heldSets = value, sets
 	WoW.state.mouseDown = false; WoW.Advance(0.1)
+	T.eq({ pressed, pressSets }, { 0, 1 }, "the press applies at once")
+	T.eq(shown, "120")
+	T.ok(dragSets <= 11, "set " .. dragSets .. " times in one second")
+	T.eq(held, 120)
 	T.eq(s.track:GetScript("OnUpdate"), nil)
-	T.eq(sets, held, "release: nothing left to set")
+	T.eq(sets, heldSets, "release: nothing left to set")
 end)
 
 T.test("Tabs", function()

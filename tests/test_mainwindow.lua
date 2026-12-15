@@ -364,18 +364,19 @@ T.test("the ticker repaints the wait and status cells, not whole rows", function
 	ns.Set("filter", "ALL")
 	local eve = Customer("Eve Hunter", { class = "HUNTER", station = 2, requestedAt = ns.Now() - 90 })
 	M.Refresh()
-	T.eq(RowFor(eve).wait:GetText(), "1m")
-	T.eq(RowFor(eve).status:GetText(), "waiting 1m")
+	local row = RowFor(eve)
+	local before = { row.wait:GetText(), row.status:GetText() }
 	local checks, IsBlacklisted = 0, ns.modules.Customers.IsBlacklisted
 	ns.modules.Customers.IsBlacklisted = function(...) checks = checks + 1; return IsBlacklisted(...) end
 	eve.status = "invited"
 	WoW.Advance(60, 1)
 	ns.modules.Customers.IsBlacklisted = IsBlacklisted
-	T.eq(RowFor(eve).wait:GetText(), "2m")
-	T.eq(RowFor(eve).status:GetText(), "invited")
-	T.eq(checks, 0, "no blacklist look-ups on a tick")
+	local after = { row.wait:GetText(), row.status:GetText() }
 	customers[eve.key] = nil
 	ns.Set("filter", filter)
+	T.eq(before, { "1m", "waiting 1m" })
+	T.eq(after, { "2m", "invited" })
+	T.eq(checks, 0, "no blacklist look-ups on a tick")
 end)
 
 T.test("combat: texts only, rows re-filled afterwards", function()
