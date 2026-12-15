@@ -66,7 +66,9 @@ T.test("Slider", function()
 	-- dragging: the stub's track starts at x = 0 and is 240 - 54 - 10 wide
 	WoW.state.cursorX, WoW.state.mouseDown = 88, true
 	s.track:Run("OnMouseDown"); T.eq(value, 125)
-	WoW.state.cursorX = 0; s.track:Run("OnUpdate"); T.eq(value, 50)
+	-- the box follows the cursor at once; set() waits until 0.1 s after the press
+	WoW.state.cursorX = 0; s.track:Run("OnUpdate"); T.eq(s.box:GetText(), "50%"); T.eq(value, 125)
+	WoW.Advance(0.1); T.eq(value, 50)
 	WoW.state.mouseDown = false; s.track:Run("OnUpdate")
 	T.eq(s.track:GetScript("OnUpdate"), nil)
 	-- live = false: set() only on release
@@ -84,6 +86,30 @@ T.test("Slider", function()
 	local frac = UI.Slider(parent, 240, { min = 0.5, max = 2, step = 0.05, get = function() return f end, set = function(v) f = v end })
 	frac.track:Run("OnMouseWheel", 1); T.eq(f, 1.05)
 	frac.track:Run("OnMouseWheel", 1); T.eq(f, 1.1)
+end)
+
+-- The ask: no FPS drops. Each set() saves a setting and repaints every open
+-- window, which a drag must not do on every frame.
+T.test("a live slider drag sets at most ten times a second and ends on the cursor", function()
+	local value, sets = 100, 0
+	-- the stub's track is 240 - 54 - 10 = 176 wide: the value is the cursor's x
+	local s = UI.Slider(parent, 240, { min = 0, max = 176, step = 1, get = function() return value end,
+		set = function(v) value = v; sets = sets + 1 end })
+	WoW.state.cursorX, WoW.state.mouseDown = 0, true
+	s.track:Run("OnMouseDown")
+	T.eq(value, 0); T.eq(sets, 1, "the press applies at once")
+	for frame = 1, 60 do                       -- one second at 60 frames a second
+		WoW.state.cursorX = frame * 2
+		WoW.Advance(1 / 60)
+	end
+	T.eq(s.box:GetText(), "120")
+	T.ok(sets <= 11, "set " .. sets .. " times in one second")
+	WoW.Advance(0.2)                           -- held still: the last value lands
+	T.eq(value, 120)
+	local held = sets
+	WoW.state.mouseDown = false; WoW.Advance(0.1)
+	T.eq(s.track:GetScript("OnUpdate"), nil)
+	T.eq(sets, held, "release: nothing left to set")
 end)
 
 T.test("Tabs", function()
