@@ -306,18 +306,25 @@ local function BuildRow(row)
 	Call("Summon", "SetupRow", row)
 end
 
--- Texts and colours only: safe in combat.
-local function PaintTexts(row, entry)
+-- The cells that change with time alone (the live summon state, the wait):
+-- the once-a-second ticker repaints only these.
+local function PaintLive(row, entry)
 	local T = UI.Theme()
-	row.name:SetText(entry.name or entry.key or "?")
-	UI.SetRGB(row.name, ns.ClassColor(entry.class))
-	row.pips:Set(ns.Data.PipStates(entry.station, entry.done))
 	local text, color = StatusOf(entry)
 	row.status:SetText(text)
 	UI.SetRGB(row.status, color or T.muted)
 	local wait = WaitTime(entry)
 	row.wait:SetText(wait and ns.FormatTime(wait) or "")
 	UI.SetRGB(row.wait, T.muted)
+end
+
+-- Texts and colours only: safe in combat.
+local function PaintTexts(row, entry)
+	local T = UI.Theme()
+	row.name:SetText(entry.name or entry.key or "?")
+	UI.SetRGB(row.name, ns.ClassColor(entry.class))
+	row.pips:Set(ns.Data.PipStates(entry.station, entry.done))
+	PaintLive(row, entry)
 
 	local black, unpaid = Blacklisted(entry), Unpaid(entry)
 	local owed = entry.owed or 0
@@ -377,10 +384,11 @@ local function PeersText()
 	return table.concat(parts, ", ")
 end
 
+local WAITING = { status = "waiting" }
 local function PaintHeader()
 	local T = UI.Theme()
 	local shards = Shards()
-	local waiting = Call("Customers", "Count", { status = "waiting" }) or 0
+	local waiting = Call("Customers", "Count", WAITING) or 0
 	local session = Call("Payments", "Session") or ns.db.char.session or {}
 	local lifetime = Call("Payments", "Lifetime") or ns.db.global.earnings or {}
 	local shardText = UI.Hex(ShardColor(shards)) .. shards .. (shards == 1 and " shard|r" or " shards|r")
@@ -408,12 +416,16 @@ local function TabLabel(key)
 	return info.name, format("%s - %s: customers who need this stop next", ns.Data.StopLabel(n), info.zone)
 end
 
+-- The Customers filter of each tab (false for All), built once.
+local TAB_FILTERS = {}
+for _, key in ipairs(FILTERS) do
+	local n = tonumber(key)
+	TAB_FILTERS[key] = key == "DONE" and { station = ns.Data.DONE } or n and { station = n } or false
+end
+
 local function PaintTabs()
-	local D = ns.Data
 	for _, key in ipairs(FILTERS) do
-		local n = tonumber(key)
-		local filter = key == "DONE" and { station = D.DONE } or n and { station = n } or nil
-		strip:SetText(key, format("%s (%d)", (TabLabel(key)), Call("Customers", "Count", filter) or 0))
+		strip:SetText(key, format("%s (%d)", (TabLabel(key)), Call("Customers", "Count", TAB_FILTERS[key] or nil) or 0))
 	end
 	local filter = ns.Get("filter")
 	if strip:Selected() ~= filter then strip:Select(filter, true) end
@@ -615,7 +627,7 @@ local function Tick()
 	PaintFooter()
 	for i = 1, list.count do
 		local row = list.rows[i]
-		if row and row.item then PaintTexts(row, row.item) end
+		if row and row.item then PaintLive(row, row.item) end
 	end
 end
 
